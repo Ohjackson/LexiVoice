@@ -1,0 +1,40 @@
+[project]
+name = "lexivoice-server"
+version = "0.1.0"
+description = "LexiVoice local TTS server (loopback only)"
+readme = "README.md"
+authors = [
+    { name = "Jaehyun Ahn", email = "wogus3673@naver.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "en-core-web-sm",
+    "fastapi>=0.162.5",
+    "kokoro-onnx>=0.6.1",
+    "misaki[en]>=0.9.4",
+    "mlx-audio>=0.6.5",
+    "numpy>=2.5.4",
+    "pocket-tts>=4.0.1",
+    "soundfile>=0.14.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+lexivoice-server = "lexivoice_server:main"
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+markers = ["model: loads real TTS models (slow)"]
+addopts = "-m 'not model'"
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]
