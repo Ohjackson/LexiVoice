@@ -43,7 +43,7 @@
 | P1 | **"Generating" hint per site**, for example a Stop button visible. Feed it into `isStreamingHint` | Finishes the last sentence sooner and avoids reading a pause as the end of the response |
 | P1 | **Incremental growth scans.** Re-read only the last turn's subtree once the turn is known | Brings Electron scans from about 100 ms to a few ms |
 | P1 | **Native ChatGPT app (com.openai.chat)** profile and tests; the window tree has no web area | Second most common desktop AI app |
-| P1 | **Onboarding window**: Accessibility grant, test sound, voice pick, hotkey cheat-sheet | Smooth first run |
+| P2 | **Onboarding: voice pick** in the How to Use guide (the guide already has the Accessibility grant, a test sentence and the shortcuts) | Smooth first run |
 | P2 | **Per-site opt-in toggle for growth mode in Safari**, as a fallback when markers break | Resilience to site redesigns |
 | P1 | **Notarized Developer ID build** and a GitHub release with the DMG | Removes the Gatekeeper step |
 | P2 | **Launch at login (SMAppService) and auto-update** (Sparkle) | Distribution |

@@ -108,6 +108,7 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
 
 ## Learning features
 
+- **How to Use guide** (`GuideView`): opens once on first launch (`guideShown` in user defaults) and from the menu bar afterwards. It shows the Accessibility state with a button to grant it, the voice state with a test sentence, the four ways to use the app, and the shortcut list.
 - **Transcript** (`TranscriptView`, NSTextView):
   - Appends in place while streaming; highlights the current sentence and word.
   - A click with no selection replays that sentence.
@@ -192,5 +193,6 @@ Run each with `open -n -W build/LexiVoice.app --args …` so the app's Accessibi
 | `--dump-ax <bundle-id> [--with-text]` | Writes the AX structure. Text is written only when the front tab is an allow-listed AI host. |
 | `--record <bundle-id> --seconds N` | Samples the conversation area: block kinds, lengths and paths, never text. |
 | `--read-selection <bundle-id> [--set-range loc,len]` | Reads that app's current selection through Accessibility. |
-| `--self-test --headless` | Self-test without showing the player. |
+| `--self-test --headless` | Self-test without showing the player or the first-launch guide. |
+| `--render-guide <file.png>` | Draws the How to Use window off screen to a PNG and exits. The window is never visible. |
 | `--debug-log` | Event log for end-to-end checks. |

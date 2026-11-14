@@ -23,7 +23,7 @@ Requirements: a Mac with Apple Silicon, macOS 15 or later, internet for the firs
    - It downloads the Kokoro model and its 13 voices (about 350 MB).
 
    This takes a few minutes, once. Homebrew, a system Python and this repository are not needed.
-4. Turn on LexiVoice in System Settings › Privacy & Security › Accessibility.
+4. Turn on LexiVoice in System Settings › Privacy & Security › Accessibility. The **How to Use LexiVoice** guide opens on first launch and has a button for this.
 
 If setup fails (for example without internet), choose **Retry Setup** in the menu. The log is `~/Library/Logs/LexiVoice/setup.log`.
 
@@ -42,6 +42,8 @@ The vocabulary is in that Application Support folder, so export it first if you 
 ```
 
 ## Use
+The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same points.
+
 - The menu bar icon is the on/off switch (⌃⌥A). When it is off, nothing is captured or read.
 - The menu bar menu also holds Speed, Voice, "Auto-read AI Responses", "Read Selected Text (drag)" and "English Only".
 - While on, select text with the mouse in any app (drag, double or triple click) and it is read from there.
