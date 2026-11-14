@@ -28,6 +28,12 @@ class PocketTTS(TTSEngine):
         self.m = None
         self.states = {}
 
+    @classmethod
+    def available(cls) -> bool:
+        import importlib.util
+
+        return importlib.util.find_spec("pocket_tts") is not None
+
     def load(self):
         from pocket_tts import TTSModel
 
@@ -61,6 +67,16 @@ class Qwen3TTS(TTSEngine):
 
     def __init__(self):
         self.model = None
+
+    @classmethod
+    def available(cls) -> bool:
+        # Optional large model: shown only once it has been downloaded (prefetch_models.py --qwen).
+        try:
+            from huggingface_hub import try_to_load_from_cache
+
+            return isinstance(try_to_load_from_cache(cls.repo, "config.json"), str)
+        except Exception:
+            return False
 
     def load(self):
         from mlx_audio.tts.utils import load_model

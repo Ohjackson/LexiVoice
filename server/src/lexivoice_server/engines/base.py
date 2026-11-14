@@ -42,6 +42,12 @@ class TTSEngine:
     voices: list[Voice] = []
     default_voice: str = ""
 
+    @classmethod
+    def available(cls) -> bool:
+        """Whether this engine can run here (its package is installed and its model is on disk).
+        Unavailable engines are hidden from the app."""
+        return True
+
     def load(self) -> None:  # pragma: no cover - interface
         raise NotImplementedError
 

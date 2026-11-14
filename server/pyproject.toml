@@ -7,17 +7,25 @@ authors = [
     { name = "Jaehyun Ahn", email = "wogus3673@naver.com" }
 ]
 requires-python = ">=3.12"
+# Default install = Kokoro on MLX only. misaki's "en" extra is listed by hand without
+# spacy-curated-transformers, which would pull in torch (~600 MB) that is never used.
 dependencies = [
     "en-core-web-sm",
+    "espeakng-loader",
     "fastapi>=0.162.5",
-    "kokoro-onnx>=0.6.1",
-    "misaki[en]>=0.9.4",
+    "misaki>=0.9.4",
     "mlx-audio>=0.6.5",
+    "num2words",
     "numpy>=2.5.4",
-    "pocket-tts>=4.0.1",
+    "phonemizer-fork",
     "soundfile>=0.14.0",
+    "spacy",
     "uvicorn[standard]>=0.54.0",
 ]
+
+[project.optional-dependencies]
+onnx = ["kokoro-onnx>=0.6.1"]     # CPU fallback engine
+pocket = ["pocket-tts>=4.0.1"]    # pulls in torch
 
 [project.scripts]
 lexivoice-server = "lexivoice_server:main"

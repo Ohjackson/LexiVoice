@@ -55,6 +55,8 @@ class EngineManager:
     def describe(self) -> list[dict]:
         out = []
         for n, inst in self.instances.items():
+            if not self.classes[n].available():
+                continue
             st = self.states[n]
             out.append(
                 {

@@ -32,13 +32,16 @@ KOKORO_VOICES = [
 
 def configure_espeak() -> None:
     """misaki's out-of-vocabulary fallback uses espeak-ng. espeak-ng silently truncates data
-    paths longer than ~160 chars and then calls exit(), killing the server when the venv lives
-    in a long path (e.g. under "~/Library/Application Support/..."). Prefer a short system
-    install (Homebrew) when present; otherwise keep the bundled one."""
+    paths longer than ~160 chars and then calls exit(), killing the server. Use the copy bundled
+    in the Python environment when its path is short enough (the normal app install), otherwise a
+    system install (Homebrew) or the paths given in LEXIVOICE_ESPEAK_LIB / LEXIVOICE_ESPEAK_DATA."""
     import espeakng_loader
 
-    candidates = [
-        (os.environ.get("LEXIVOICE_ESPEAK_LIB"), os.environ.get("LEXIVOICE_ESPEAK_DATA")),
+    override = (os.environ.get("LEXIVOICE_ESPEAK_LIB"), os.environ.get("LEXIVOICE_ESPEAK_DATA"))
+    candidates = [override]
+    if len(espeakng_loader.get_data_path()) <= 150:
+        return  # bundled copy works as is
+    candidates += [
         ("/opt/homebrew/lib/libespeak-ng.dylib", "/opt/homebrew/share/espeak-ng-data"),
         ("/usr/local/lib/libespeak-ng.dylib", "/usr/local/share/espeak-ng-data"),
     ]
@@ -47,10 +50,7 @@ def configure_espeak() -> None:
             espeakng_loader.get_library_path = lambda lib=lib: lib
             espeakng_loader.get_data_path = lambda data=data: data
             return
-    if len(espeakng_loader.get_data_path()) > 150:
-        raise RuntimeError(
-            "espeak-ng data path is too long for espeak-ng; install it with `brew install espeak-ng`"
-        )
+    raise RuntimeError("espeak-ng data path is too long; move the app data to a shorter path")
 
 
 def _lang(voice: str) -> str:
@@ -119,6 +119,13 @@ class KokoroONNX(TTSEngine):
             os.environ.get("LEXIVOICE_MODELS", Path.home() / "Library/Application Support/LexiVoice/models")
         )
         self.k = None
+
+    @classmethod
+    def available(cls) -> bool:
+        import importlib.util
+
+        d = Path(os.environ.get("LEXIVOICE_MODELS", Path.home() / "Library/Application Support/LexiVoice/models"))
+        return importlib.util.find_spec("kokoro_onnx") is not None and (d / "kokoro-v1.0.onnx").exists()
 
     def load(self):
         from kokoro_onnx import Kokoro
