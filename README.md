@@ -1,25 +1,49 @@
+<p align="center"><img src="assets/icon.png" width="128" alt="LexiVoice icon"></p>
+
 # LexiVoice
 
 LexiVoice is a free, local English-learning reader for macOS on Apple Silicon.
 
 - **Finds AI responses system-wide** through the Accessibility API: in Safari, in Chromium browsers and in Electron desktop apps.
-- **Reads them aloud** one sentence at a time with Kokoro-82M on MLX.
+- **Reads them aloud** one sentence at a time with Kokoro-82M on MLX. **Only English is spoken**: sentences in other languages stay in the transcript but are silent.
 - **Helps you study**: it highlights the current sentence and word, replays a sentence when you click it, and saves words with their context to a local SQLite vocabulary.
 
-Nothing leaves the machine after the one-time model download.
+Nothing leaves the machine after the one-time download on first launch.
 
-## Setup
+## Install
+Requirements: a Mac with Apple Silicon, macOS 15 or later, internet for the first launch, and about 1.7 GB of disk.
+
+1. Open `LexiVoice-<version>.dmg` and drag **LexiVoice** onto **Applications**.
+2. Open LexiVoice from Applications. This build is signed with a development certificate and is not notarized, so macOS blocks the first launch. Allow it in System Settings › Privacy & Security › "Open Anyway", or run:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/LexiVoice.app
+   ```
+3. On first launch the app sets itself up. The menu bar status shows the progress:
+   - It installs a private Python and the speech packages (about 600 MB).
+   - It downloads the Kokoro model and its 13 voices (about 350 MB).
+
+   This takes a few minutes, once. Homebrew, a system Python and this repository are not needed.
+4. Turn on LexiVoice in System Settings › Privacy & Security › Accessibility.
+
+If setup fails (for example without internet), choose **Retry Setup** in the menu. The log is `~/Library/Logs/LexiVoice/setup.log`.
+
+### Uninstall
+Quit LexiVoice, then delete:
 ```bash
-./scripts/install.sh            # brew uv + espeak-ng, Python env, model download, app build (--all-engines for Pocket/Qwen3)
-./scripts/install_app.sh        # install /Applications/LexiVoice.app (server goes to ~/Library/Application Support/LexiVoice)
-open /Applications/LexiVoice.app
+rm -rf /Applications/LexiVoice.app "$HOME/Library/Application Support/LexiVoice" "$HOME/Library/Logs/LexiVoice"
 ```
-For development, `./scripts/start.sh` runs the build in `build/` instead.
-Then turn on LexiVoice in System Settings › Privacy & Security › Accessibility.
+The vocabulary is in that Application Support folder, so export it first if you want to keep it. Remove LexiVoice from the Accessibility list in System Settings as well.
+
+### Build from source
+```bash
+./scripts/package.sh            # dist/LexiVoice-<version>.dmg (needs Xcode tools and uv)
+./scripts/install.sh            # development: server/.venv, models, and a dev build that runs this checkout
+./scripts/start.sh              # launch the development build
+```
 
 ## Use
 - The menu bar icon is the on/off switch (⌃⌥A). When it is off, nothing is captured or read.
-- The menu bar menu also holds Speed, Voice, "Auto-read AI Responses" and "Read Selected Text (drag)".
+- The menu bar menu also holds Speed, Voice, "Auto-read AI Responses", "Read Selected Text (drag)" and "English Only".
 - While on, select text with the mouse in any app (drag, double or triple click) and it is read from there.
 - New AI responses in windows you can see are read automatically.
 - Playback hotkeys, all ⌃⌥ + key:
@@ -43,6 +67,7 @@ Then turn on LexiVoice in System Settings › Privacy & Security › Accessibili
 - `server/`: loopback-only FastAPI TTS sidecar with replaceable engine adapters: kokoro (MLX), kokoro-onnx, pocket and qwen3.
 - `bench/bench.py`: reproducible TTS benchmark measuring latency, RTF, RSS and ASR WER.
 - `tests/e2e/stream.html`: a local streaming AI-chat simulator for end-to-end checks.
+- `scripts/`: `package.sh` (DMG), `build_app.sh` (app bundle, `--dev` for a checkout build), `install.sh` and `start.sh` (development), `make_icon.swift` (draws `assets/icon.png`).
 - `docs/`:
   - [ARCHITECTURE.md](docs/ARCHITECTURE.md)
   - [VERIFICATION.md](docs/VERIFICATION.md)
@@ -50,12 +75,12 @@ Then turn on LexiVoice in System Settings › Privacy & Security › Accessibili
 
 ## Status (2026-11-14)
 - **Verified**
-  - Tests: 45 Swift unit tests, 9 server tests and the real-model timestamp test pass.
+  - Tests: 48 Swift unit tests, 9 server tests and the real-model timestamp test pass.
+  - DMG install from scratch: with no previous install, the app from the DMG sets itself up on first launch (about 1 minute on a fast connection) and the headless self-test passes. Later launches skip setup.
   - Offline server: it runs in a no-network sandbox.
-  - Installed app: headless self-test passes from `/Applications`, and the Accessibility permission applies.
   - Chrome end to end: new responses are auto-read even when Chrome is visible but not in front; a second response and regenerate are handled; prompts, history and footer text are never read.
 - **Partial**
-  - Read on drag: covered by unit tests, not yet tried by hand.
+  - Read on drag and the English-only rule while dragging: covered by unit tests, not yet tried by hand.
   - Claude desktop and ChatGPT/Codex desktop: the accessibility trees are readable, but live detection there has not been observed.
 - **Not verified**
   - Safari live run.
@@ -63,5 +88,5 @@ Then turn on LexiVoice in System Settings › Privacy & Security › Accessibili
 
 Licences:
 - Kokoro weights: Apache-2.0. mlx-audio, kokoro-onnx: MIT. misaki: Apache-2.0.
-- espeak-ng: GPL-3, used as an external Homebrew library.
+- espeak-ng: GPL-3. It comes as a separate shared library in the `espeakng-loader` package, installed at first launch, and is not linked into the app.
 - Pocket TTS: weights CC-BY-4.0, some voices CC-BY-NC. It is optional.

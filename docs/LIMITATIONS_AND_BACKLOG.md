@@ -24,10 +24,13 @@
 
 **Licences**
 - **Pocket TTS**: the weights are CC-BY-4.0, but some bundled voices are CC-BY-NC. Pocket is optional and not the default.
-- **espeak-ng** is GPL-3. It is used as an external Homebrew library for out-of-vocabulary words and is not linked into the app.
+- **espeak-ng** is GPL-3. It is used for out-of-vocabulary words as a separate shared library from the `espeakng-loader` package, installed at first launch, and is not linked into the app.
 
 **Setup**
-- **Distribution.** The app is signed with a development identity, not notarized. Accessibility permission must be granted once by the user and cannot be automated.
+- **Distribution.** The DMG app is signed with a development identity and not notarized. Gatekeeper blocks the first launch of a downloaded copy until the user allows it ("Open Anyway"). Accessibility permission must be granted once by the user and cannot be automated.
+- **First launch needs the internet** and downloads about 1 GB (Python, packages, model and voices). There is no offline installer.
+- **English only by language detection.** Short Latin-script text is assumed to be English, so a short French or Spanish phrase can still be spoken. Mixed sentences (Korean with a few English words) are silent as a whole.
+- **Apple Silicon only.** The default engine needs MLX.
 
 ## Prioritized backlog (macOS-wide integration)
 
@@ -42,7 +45,9 @@
 | P1 | **Native ChatGPT app (com.openai.chat)** profile and tests; the window tree has no web area | Second most common desktop AI app |
 | P1 | **Onboarding window**: Accessibility grant, test sound, voice pick, hotkey cheat-sheet | Smooth first run |
 | P2 | **Per-site opt-in toggle for growth mode in Safari**, as a fallback when markers break | Resilience to site redesigns |
-| P2 | **Notarized build, launch at login (SMAppService) and auto-update** | Distribution |
+| P1 | **Notarized Developer ID build** and a GitHub release with the DMG | Removes the Gatekeeper step |
+| P2 | **Launch at login (SMAppService) and auto-update** (Sparkle) | Distribution |
+| P2 | **Speak the English parts of mixed sentences** | Learners often read text that mixes their language and English |
 | P2 | **Vocabulary review mode**: spaced repetition, plus playing back the saved context sentence | Learning loop |
 | P2 | **Pronunciation lexicon UI**: per-word overrides passed to misaki | Fix wrong readings of names and terms |
 | P3 | **Engines**: an expressive voice option such as Qwen3 1.7B on demand for "slow, high quality" mode, and voice blending | Quality options |

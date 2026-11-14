@@ -10,7 +10,7 @@ Status words:
 
 | Suite | Result |
 |---|---|
-| Swift `LexiVoiceCoreTests` (`cd app && swift test`) | **45 passed**, 0 failed |
+| Swift `LexiVoiceCoreTests` (`cd app && swift test`) | **48 passed**, 0 failed |
 | Server fast tests (`cd server && uv run pytest`) | **9 passed**. The engines are fake; the tests cover auth, origin/host checks, limits, errors and headers |
 | Server real-model test (`uv run pytest -m model`) | passed: Kokoro MLX returns exact, monotonic word timestamps |
 
@@ -28,6 +28,7 @@ The Swift suites cover:
   - skips the empty overlay web area;
   - detects growth above fixed text under the answer (for example a disclaimer).
 - Read on drag: gesture classification, blocked apps (password managers), repeat suppression.
+- English only: English, Korean, Japanese, French, Spanish, numbers only, Korean with English words; non-English sentences become silent lines.
 
 ## TTS quality and speed (bench/bench.py, 12 test sentences)
 
@@ -85,18 +86,23 @@ All runs used `tests/e2e/stream.html`, served from 127.0.0.1. The page imitates 
 | Chrome: scan cost in growth mode (small page) | **Verified.** Median 6.4 ms, max 13 ms |
 | Chrome: fixed footer text below the answer, Chrome visible but **not** the front app | **Verified.** Both responses read; prompt, history and footer never read (0 matches) |
 | Read on drag (select text with the mouse) | **Partial.** Unit tests only. The background check could not reach the test window on another Space, and showing a window was not allowed during the session. Needs one manual try |
-| Installed app (`/Applications/LexiVoice.app`, server in Application Support) | **Verified.** Headless self-test passes (first audio 637 ms), Accessibility permission still applies, Chrome capture works |
+| DMG install from scratch (old app, Application Support and logs deleted first) | **Verified.** First launch: Python 3.12 and 103 packages installed by the bundled uv, model and 13 voices downloaded, server ready after 58 s, self-test passes (first audio 361 ms). Second launch: setup skipped, 10 s. Updated build: re-sync only, a few seconds |
+| Gatekeeper on the DMG app | **Expected rejection.** `spctl` rejects it (Apple Development signature, not notarized); a downloaded copy needs "Open Anyway" |
+| Accessibility permission after reinstall | **Not checked.** Same identity and bundle id as before, so it should still apply; confirm in System Settings |
 | Safari (class-based locator) | **Not verified live.** All Safari windows were on another Space, and macOS lists only current-Space windows through AX. Opening a test window via AppleScript waited on the Automation prompt and timed out. Covered by unit tests only |
 | Claude desktop (Electron) | **Partial.** After skipping the empty overlay web view, the real tree is visible: claude.ai content, DOM classes, a `main` landmark, articles, 99 blocks. The live check did not trigger, because the visible conversation did not change during a 30 s recording; the window was most likely showing another view. One full scan costs about 100 ms, so the throttle was added |
 | ChatGPT/Codex desktop (com.openai.codex, Electron) | **Partial.** Web area and `main` landmark visible, 48 blocks. Not tested live, because sending a prompt needs your permission |
 | Real chatgpt.com / claude.ai responses | **Not verified.** Sending prompts to these services was not authorized |
 
-## Installed app regression (2026-11-14)
+## DMG install regression (2026-11-14)
 
 ```bash
-./scripts/install_app.sh
-open -W /Applications/LexiVoice.app --args --self-test --headless   # no windows, cleans up its vocabulary entry
-grep SELFTEST ~/Library/Logs/LexiVoice/debug-events.log
+./scripts/package.sh                                   # dist/LexiVoice-<version>.dmg
+rm -rf /Applications/LexiVoice.app "$HOME/Library/Application Support/LexiVoice" "$HOME/Library/Logs/LexiVoice"
+MNT=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$MNT" dist/LexiVoice-*.dmg
+ditto "$MNT/LexiVoice.app" /Applications/LexiVoice.app; hdiutil detach "$MNT"
+open -W -g /Applications/LexiVoice.app --args --self-test --headless   # first launch runs setup; no windows
+cat ~/Library/Logs/LexiVoice/setup.log; grep SELFTEST ~/Library/Logs/LexiVoice/debug-events.log
 ```
 
 ## How to reproduce

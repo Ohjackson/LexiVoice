@@ -82,6 +82,7 @@ Chromium and Electron build their web accessibility tree only on request. LexiVo
   - Holds back the last sentence until more text arrives or the response is final, so a half-streamed sentence is never spoken.
   - Long sentences are split at about 280 characters.
   - Code blocks are shown as placeholders, hidden or read line by line. Tables are read row by row or shown as a placeholder.
+  - **English only** (on by default, menu "English Only"): `LanguageGate` checks each sentence. A sentence whose letters are less than 70 % Latin (Korean, Japanese, Chinese, Cyrillic…) is not English. Short Latin text counts as English. Longer Latin text goes to `NLLanguageRecognizer`, and is rejected only when another language has at least 0.7 probability and English less than 0.15. A rejected sentence stays in the transcript as a silent line. Read on drag ignores a selection with no English sentence.
 - **`SpeechNormalizer`** produces the *spoken* form. The *display* form is kept for the transcript. It handles:
   - citation markers; URLs are spoken as "link";
   - "St." read as Street after a capitalized word and as Saint before a name, plus e.g. and i.e.;
@@ -98,7 +99,7 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
 
 | Engine id | Model | Word timings | Notes |
 |---|---|---|---|
-| `kokoro` (default) | Kokoro-82M bf16 via mlx-audio | exact (duration predictor) | 13 English voices. misaki G2P, with espeak-ng (Homebrew) for unknown words |
+| `kokoro` (default) | Kokoro-82M bf16 via mlx-audio | exact (duration predictor) | 13 English voices. misaki G2P, with espeak-ng (`espeakng-loader` wheel) for unknown words |
 | `kokoro-onnx` | Kokoro-82M ONNX, CPU | estimated | Fallback when MLX is unavailable |
 | `pocket` | Kyutai Pocket TTS | estimated | No speed control |
 | `qwen3` | Qwen3-TTS 0.6B CustomVoice (MLX) | estimated | Highest quality on some text, but about 10× slower |
@@ -143,16 +144,42 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
 | Screen OCR (ScreenCaptureKit + Vision) | Anything on screen | Lower; loses structure | Screen Recording permission, GPU/CPU every frame | Not planned |
 | Calling the AI through its API inside LexiVoice | Only LexiVoice's own chat | Exact | API keys and a different product | Out of scope |
 
+## Packaging and first launch
+
+`scripts/package.sh` builds the self-contained app and wraps it in `dist/LexiVoice-<version>.dmg`, which holds the app and an Applications shortcut.
+
+What the bundle holds (about 34 MB; the DMG is about 18 MB):
+- `Contents/MacOS/LexiVoice`: the Swift app.
+- `Contents/Resources/server`: the speech server's source, `pyproject.toml` and `uv.lock`, without a virtualenv.
+- `Contents/Resources/bin/uv`: the uv binary, signed with the app.
+- `Contents/Resources/AppIcon.icns`: drawn by `scripts/make_icon.swift`.
+
+On launch, `ServerSetup` prepares `~/Library/Application Support/LexiVoice` before the server starts:
+1. **Environment.** It runs when the stamp `.setup-env` (SHA-256 of `uv.lock` and the app version) is missing or different, or the virtualenv is missing.
+   - It copies the bundled server source to `server/`, keeping an existing `.venv`.
+   - It runs `uv sync --frozen --no-dev`. uv's own config, Homebrew and system Pythons are ignored (`UV_NO_CONFIG`, `UV_PYTHON_PREFERENCE=only-managed`), and its Python and cache stay in `python/` and `uv-cache/`.
+   - So an app update with a new lock file re-syncs, and an unchanged update does nothing.
+2. **Voices.** It runs when `.setup-models` is not the current model version. `scripts/prefetch_models.py` downloads the Kokoro MLX model and warms all 13 voices into `huggingface/`, and prints `PROGRESS i/n label` lines that the menu bar status shows.
+3. The server starts with `HF_HOME` and `LEXIVOICE_MODELS` pointing into that folder, offline when possible.
+
+A failure leaves the stamps unwritten, so **Retry Setup** in the menu starts again where it stopped. uv and Hugging Face skip what they already downloaded. Output goes to `~/Library/Logs/LexiVoice/setup.log`.
+
+Development builds (`build_app.sh --dev`, used by `start.sh` and `install.sh`) set `LexiVoiceServerRoot` in Info.plist. They run the server from the checkout's `server/.venv` and skip step 1.
+
+Signing: the build uses the first Developer ID or Apple Development identity in the keychain (`LEXIVOICE_SIGN_ID` overrides), with the hardened runtime. A stable identity keeps the Accessibility permission across updates. The app is not notarized, so Gatekeeper blocks the first launch of a downloaded copy until the user allows it.
+
 ## Data locations
 
 | What | Where |
 |---|---|
-| App | `/Applications/LexiVoice.app` (`scripts/install_app.sh`) |
-| Speech server (installed) | `~/Library/Application Support/LexiVoice/server` |
-| Models | `~/Library/Application Support/LexiVoice/models` and the Hugging Face cache |
+| App | `/Applications/LexiVoice.app` (from the DMG) |
+| Speech server and its Python | `~/Library/Application Support/LexiVoice/server`, `python/`, `uv-cache/` |
+| Models | `~/Library/Application Support/LexiVoice/huggingface` and `models/` (optional ONNX files) |
 | Vocabulary | `~/Library/Application Support/LexiVoice/vocabulary.sqlite3` |
 | Diagnostics (opt-in) | `~/Library/Application Support/LexiVoice/diagnostics/` |
-| Logs | `~/Library/Logs/LexiVoice/server.log`, plus `debug-events.log` when started with `--debug-log`. That log contains sentence text. |
+| Logs | `~/Library/Logs/LexiVoice/setup.log`, `server.log`, plus `debug-events.log` when started with `--debug-log`. That log contains sentence text. |
+
+Deleting the Application Support folder removes everything except the app itself. Development builds use the checkout's `server/.venv` but the same model folder.
 
 ## Diagnostics flags
 
