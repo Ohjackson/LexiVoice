@@ -1,0 +1,10 @@
+.DS_Store
+build/
+app/.build/
+app/.swiftpm/
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+bench/out/
+*.log
