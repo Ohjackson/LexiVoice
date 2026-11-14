@@ -11,6 +11,8 @@ final class AppSettings: ObservableObject {
     @Published var autoPlay: Bool { didSet { d.set(autoPlay, forKey: "autoPlay") } }
     /// Read the text the user selects with the mouse in any app.
     @Published var readOnDrag: Bool { didSet { d.set(readOnDrag, forKey: "readOnDrag") } }
+    /// Speak English sentences only; other languages are shown but stay silent.
+    @Published var englishOnly: Bool { didSet { d.set(englishOnly, forKey: "englishOnly") } }
     @Published var speed: Double { didSet { d.set(speed, forKey: "speed") } }
     @Published var engine: String { didSet { d.set(engine, forKey: "engine") } }
     @Published var voice: String { didSet { d.set(voice, forKey: "voice") } }
@@ -26,13 +28,14 @@ final class AppSettings: ObservableObject {
 
     init() {
         d.register(defaults: [
-            "enabled": true, "readOnDrag": true, "autoPlay": true, "speed": 1.0, "engine": "kokoro", "voice": "af_heart", "stopAfterReplay": true,
+            "enabled": true, "readOnDrag": true, "englishOnly": true, "autoPlay": true, "speed": 1.0, "engine": "kokoro", "voice": "af_heart", "stopAfterReplay": true,
             "codePolicy": SegmenterOptions.CodePolicy.placeholder.rawValue,
             "tablePolicy": SegmenterOptions.TablePolicy.readRows.rawValue,
             "announcePlaceholders": false, "showPanelOnAutoPlay": true, "offlineMode": true, "enableLocalTestProfile": false,
         ])
         enabled = d.bool(forKey: "enabled")
         readOnDrag = d.bool(forKey: "readOnDrag")
+        englishOnly = d.bool(forKey: "englishOnly")
         autoPlay = d.bool(forKey: "autoPlay")
         speed = d.double(forKey: "speed")
         engine = d.string(forKey: "engine") ?? "kokoro"
@@ -52,6 +55,7 @@ final class AppSettings: ObservableObject {
         var o = SegmenterOptions()
         o.code = codePolicy
         o.table = tablePolicy
+        o.englishOnly = englishOnly
         return o
     }
 

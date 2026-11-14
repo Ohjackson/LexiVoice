@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Auto-read AI Responses", on: st.autoPlay, enabled: st.enabled) { st.autoPlay.toggle() })
         menu.addItem(item("Read Selected Text (drag)", on: st.readOnDrag, enabled: st.enabled) { st.readOnDrag.toggle() })
+        menu.addItem(item("English Only", on: st.englishOnly, enabled: st.enabled) { st.englishOnly.toggle() })
         menu.addItem(.separator())
         menu.addItem(item(p.state == .playing ? "Pause  ⌃⌥Space" : "Play  ⌃⌥Space") { p.togglePlayPause() })
         menu.addItem(item("Stop  ⌃⌥.") { p.stop() })

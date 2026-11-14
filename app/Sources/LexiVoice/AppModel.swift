@@ -64,6 +64,7 @@ final class AppModel: ObservableObject {
         }
         dragReader.onSelection = { [weak self] text, sel in
             guard let self else { return }
+            if self.settings.englishOnly, !LanguageGate.containsEnglish(text) { self.flash("Not English — not read"); return }
             self.player.loadText(text, source: sel.source, options: self.settings.segmenterOptions)
             if self.settings.showPanelOnAutoPlay { self.showPanel?() }
         }

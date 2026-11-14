@@ -259,7 +259,8 @@ public final class PlaybackController: ObservableObject {
         currentWordIndex = nil
         currentWords = []
         let s = sentences[index]
-        let text = s.spoken.isEmpty && s.isPlaceholder && announcePlaceholders ? (s.blockKind == .code ? "Code block." : "Table.") : s.spoken
+        let announce = s.spoken.isEmpty && s.isPlaceholder && announcePlaceholders && (s.blockKind == .code || s.blockKind == .table)
+        let text = announce ? (s.blockKind == .code ? "Code block." : "Table.") : s.spoken
         if text.isEmpty {
             // Placeholder / unpronounceable: skip without a gap.
             if singleMode { finishedCurrent = true; state = .paused; return }

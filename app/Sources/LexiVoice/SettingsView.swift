@@ -15,6 +15,7 @@ struct SettingsView: View {
                 Toggle("LexiVoice on (menu bar switch, ⌃⌥A)", isOn: $settings.enabled)
                 Toggle("Automatically read new AI responses", isOn: $settings.autoPlay)
                 Toggle("Read text I select with the mouse (drag, double or triple click)", isOn: $settings.readOnDrag)
+                Toggle("Speak English only (other languages are shown but stay silent)", isOn: $settings.englishOnly)
                 Toggle("Show the player when auto-reading starts", isOn: $settings.showPanelOnAutoPlay)
                 Toggle("Clicking a sentence plays only that sentence", isOn: $settings.stopAfterReplay)
                 HStack {

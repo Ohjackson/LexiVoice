@@ -4,6 +4,8 @@ public struct SegmenterOptions: Equatable, Sendable {
     public enum CodePolicy: String, Codable, Sendable, CaseIterable { case placeholder, skip, read }
     public enum TablePolicy: String, Codable, Sendable, CaseIterable { case readRows, placeholder }
     public var code: CodePolicy = .placeholder
+    /// Only English sentences are spoken; others are shown but silent.
+    public var englishOnly = true
     public var table: TablePolicy = .readRows
     /// Sentences longer than this are split at clause boundaries to keep TTS latency low.
     public var maxChars: Int = 280
@@ -130,6 +132,11 @@ public enum SentenceSegmenter {
 
         var bi = 0
         func add(_ display: String, spoken: String? = nil, placeholder: Bool = false, kind: BlockKind) {
+            if !placeholder, kind != .code, options.englishOnly, !LanguageGate.isEnglish(display) {
+                result.append(Sentence(id: result.count, display: display, spoken: "", isPlaceholder: true,
+                                       blockKind: kind, blockIndex: bi))
+                return
+            }
             result.append(Sentence(id: result.count, display: display,
                                    spoken: spoken ?? SpeechNormalizer.speakable(display),
                                    isPlaceholder: placeholder, blockKind: kind, blockIndex: bi))
