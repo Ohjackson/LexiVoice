@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Read Clipboard") { [weak self] in self?.model.readClipboard() })
         menu.addItem(item("Save Selected Word  ⌃⌥S") { [weak self] in self?.saveSelectionHotkey() })
         menu.addItem(.separator())
-        menu.addItem(item("Show Player  ⌃⌥P") { [weak self] in self?.showPanel(activate: true) })
+        menu.addItem(item((panel?.isVisible == true ? "Hide" : "Show") + " Player  ⌃⌥P") { [weak self] in self?.togglePanel() })
         menu.addItem(item("Vocabulary…") { [weak self] in self?.showVocabulary() })
         menu.addItem(item("Settings…", ",") { [weak self] in self?.showSettings() })
         menu.addItem(item("How to Use LexiVoice…") { [weak self] in self?.showGuide() })
