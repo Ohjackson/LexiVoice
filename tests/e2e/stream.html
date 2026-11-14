@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>LexiVoice stream test</title>
+<style>body{font:16px -apple-system;max-width:720px;margin:24px auto}.whitespace-pre-wrap{background:#eef;padding:8px;border-radius:8px;margin:12px 0}.markdown{padding:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style></head>
+<body>
+<h1 id="t">Local AI chat simulator</h1>
+<p>This page imitates the DOM of an AI chat (turns in <code>&lt;main&gt;</code> as articles with hidden "said:" headings; user messages: <code>.whitespace-pre-wrap</code>, answers: <code>.markdown.prose</code>) and streams text word by word.</p>
+<button id="new">New response</button> <button id="regen">Regenerate last</button>
+<main><div id="conv">
+  <article><h6 class="sr">You said:</h6><div class="whitespace-pre-wrap">PRIVATE user prompt that must never be read aloud.</div></article>
+  <article><h6 class="sr">Assistant said:</h6><div class="markdown prose"><p>This is an old answer that was already on screen. It must not be read automatically.</p></div></article>
+</div><p class="footer">AI can make mistakes. Check important info.</p></main>
+<form><textarea id="composer" placeholder="Message">PRIVATE draft in the composer</textarea></form>
+<script>
+const answers = [
+  ["Here is a short explanation.", "Photosynthesis converts light energy into chemical energy.", "Plants store that energy in glucose, which is about 3.5 times more useful than you might think.", "Dr. Smith lives on Elm St., near the old library."],
+  ["This answer was regenerated.", "It replaces the previous one completely."],
+  ["A second new response appears.", "It should interrupt nothing that is finished, and read from the start."],
+];
+let n = 0, timer = null;
+function stream(el, sentences, done) {
+  const words = sentences.join(" ").split(" ");
+  const p = document.createElement("p"); el.appendChild(p);
+  let i = 0; clearInterval(timer);
+  timer = setInterval(() => {
+    if (i >= words.length) { clearInterval(timer); done && done(); return; }
+    p.textContent += (i ? " " : "") + words[i++];
+  }, 70);
+}
+function newResponse(idx) {
+  const conv = document.getElementById("conv");
+  const turn = (label, el) => { const t = document.createElement("article"); const h = document.createElement("h6");
+    h.className = "sr"; h.textContent = label; t.append(h, el); conv.append(t); };
+  const u = document.createElement("div"); u.className = "whitespace-pre-wrap"; u.textContent = "PRIVATE question " + (++n);
+  const a = document.createElement("div"); a.className = "markdown prose";
+  turn("You said:", u); turn("Assistant said:", a);
+  setTimeout(() => stream(a, answers[idx % answers.length]), 600);
+}
+document.getElementById("new").onclick = () => newResponse(n === 0 ? 0 : 2);
+document.getElementById("regen").onclick = () => {
+  const all = document.querySelectorAll(".markdown"); const a = all[all.length - 1];
+  a.innerHTML = ""; stream(a, answers[1]);
+};
+const q = new URLSearchParams(location.search);
+if (q.get("auto")) setTimeout(() => newResponse(0), 2500);
+if (q.get("regen")) setTimeout(() => document.getElementById("regen").click(), +q.get("regen"));
+if (q.get("second")) setTimeout(() => newResponse(2), +q.get("second"));
+</script></body></html>
