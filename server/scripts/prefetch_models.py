@@ -1,7 +1,11 @@
-"""Download every model needed for offline use. Run once (scripts/install.sh calls it).
+"""Download the models needed for offline use. The app runs this once on first launch.
 
-    python scripts/prefetch_models.py            # Kokoro (MLX + ONNX) — default engines
-    python scripts/prefetch_models.py --all      # also Pocket TTS and Qwen3-TTS 0.6B
+    python scripts/prefetch_models.py            # Kokoro on MLX (default engine, all 13 voices)
+    python scripts/prefetch_models.py --onnx     # + Kokoro ONNX CPU fallback (needs the "onnx" extra)
+    python scripts/prefetch_models.py --qwen     # + Qwen3-TTS 0.6B (~1.2 GB)
+    python scripts/prefetch_models.py --all      # everything, including Pocket TTS ("pocket" extra)
+
+Progress lines start with "PROGRESS <done>/<total> <label>" for the app's setup screen.
 """
 import argparse
 import os
@@ -51,17 +55,40 @@ def warm(engine_cls, voices):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--onnx", action="store_true")
+    ap.add_argument("--qwen", action="store_true")
     ap.add_argument("--all", action="store_true")
     a = ap.parse_args()
     from lexivoice_server.engines import KokoroMLX, KokoroONNX, PocketTTS, Qwen3TTS
 
-    fetch_onnx()
-    warm(KokoroMLX, [v.id for v in KokoroMLX.voices])  # downloads model + every voice pack
-    warm(KokoroONNX, ["af_heart"])
+    voices = [v.id for v in KokoroMLX.voices]
+    steps = [("Kokoro voice model", lambda: warm(KokoroMLX, voices[:1]))]
+    steps += [(f"Voice {v}", (lambda v=v: warm_voice(v))) for v in voices[1:]]
+    if a.onnx or a.all:
+        steps += [("Kokoro ONNX fallback", lambda: (fetch_onnx(), warm(KokoroONNX, ["af_heart"])))]
+    if a.qwen or a.all:
+        steps += [("Qwen3-TTS 0.6B", lambda: warm(Qwen3TTS, ["ryan"]))]
     if a.all:
-        warm(PocketTTS, [v.id for v in PocketTTS.voices])
-        warm(Qwen3TTS, ["ryan"])
+        steps += [("Pocket TTS", lambda: warm(PocketTTS, [v.id for v in PocketTTS.voices]))]
+    for i, (label, fn) in enumerate(steps):
+        print(f"PROGRESS {i}/{len(steps)} {label}", flush=True)
+        fn()
+    print(f"PROGRESS {len(steps)}/{len(steps)} done", flush=True)
     print("All models cached. LexiVoice can now run offline.")
+
+
+_mlx = None
+
+
+def warm_voice(v):
+    """Downloads one more Kokoro voice pack, reusing the loaded model."""
+    global _mlx
+    from lexivoice_server.engines import KokoroMLX
+
+    if _mlx is None:
+        _mlx = KokoroMLX()
+        _mlx.load()
+    _mlx.synthesize("Ready.", v, 1.0)
 
 
 if __name__ == "__main__":

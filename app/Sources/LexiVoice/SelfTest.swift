@@ -16,7 +16,7 @@ enum SelfTest {
                 return cond()
             }
             say("waiting for server")
-            say("server ready=\(await wait({ m.server.status == .ready }, 120))")
+            say("server ready=\(await wait({ m.server.status == .ready }, 1800))")   // first launch downloads the voice
             if !CommandLine.arguments.contains("--headless") { d.showPanel(activate: false) }
             let t0 = Date()
             p.loadText("LexiVoice self test. The quick brown fox jumps over the lazy dog. Dr. Smith lives on Elm St., near the old library.",

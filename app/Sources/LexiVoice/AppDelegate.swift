@@ -81,6 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(item(st.enabled ? "LexiVoice On  ⌃⌥A" : "LexiVoice Off  ⌃⌥A", on: st.enabled) { [weak self] in self?.toggleEnabled() })
         menu.addItem(header(model.server.statusText))
+        if case .failed = model.server.status {
+            menu.addItem(item("Retry Setup / Restart Engine") { [weak self] in self?.model.server.restart() })
+        }
         if !model.capture.trusted {
             menu.addItem(item("Grant Accessibility Access…") { AXPermission.request(); AXPermission.openSettings() })
         }

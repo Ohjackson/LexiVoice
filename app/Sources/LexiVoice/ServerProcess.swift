@@ -7,7 +7,7 @@ private let log = Logger(subsystem: "app.lexivoice", category: "server")
 /// Launches and supervises the loopback-only Python TTS server.
 @MainActor
 final class ServerProcess: ObservableObject {
-    enum Status: Equatable { case stopped, starting, loadingModel, ready, failed(String) }
+    enum Status: Equatable { case stopped, settingUp(String, Double?), starting, loadingModel, ready, failed(String) }
 
     @Published private(set) var status: Status = .stopped
     @Published private(set) var engines: [EngineInfo] = []
@@ -20,7 +20,11 @@ final class ServerProcess: ObservableObject {
     var engine = "kokoro"
     var offline = true
 
-    static var serverRoot: URL? {
+    private let setup = ServerSetup()
+    private var settingUp = false
+
+    /// A repository checkout to run from (development builds only). Installed apps use the bundled server.
+    static var devRoot: URL? {
         if let env = ProcessInfo.processInfo.environment["LEXIVOICE_SERVER_ROOT"] { return URL(fileURLWithPath: env) }
         if let p = Bundle.main.object(forInfoDictionaryKey: "LexiVoiceServerRoot") as? String { return URL(fileURLWithPath: p) }
         return nil
@@ -33,14 +37,28 @@ final class ServerProcess: ObservableObject {
     }
 
     func start() {
-        guard process == nil else { return }
-        guard let root = Self.serverRoot else {
-            status = .failed("Server location unknown. Run scripts/install.sh, then scripts/build_app.sh.")
-            return
+        guard process == nil, !settingUp else { return }
+        settingUp = true
+        setup.onProgress = { [weak self] msg, frac in
+            guard let self, self.settingUp else { return }
+            self.status = .settingUp(msg, frac)
         }
+        Task {
+            do {
+                let root = try await setup.prepare(devRoot: Self.devRoot)
+                settingUp = false
+                launch(root: root)
+            } catch {
+                settingUp = false
+                status = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private func launch(root: URL) {
         let python = root.appendingPathComponent(".venv/bin/python")
         guard FileManager.default.isExecutableFile(atPath: python.path) else {
-            status = .failed("Python environment missing at \(python.path). Run scripts/install.sh.")
+            status = .failed("Python environment missing at \(python.path).")
             return
         }
         status = .starting
@@ -49,11 +67,8 @@ final class ServerProcess: ObservableObject {
         p.executableURL = python
         p.arguments = ["-m", "lexivoice_server", "--parent-pid", String(ProcessInfo.processInfo.processIdentifier), "--engine", engine]
         p.currentDirectoryURL = root
-        var env = ProcessInfo.processInfo.environment
+        var env = ServerSetup.runtimeEnvironment()
         env["LEXIVOICE_TOKEN"] = token
-        env["PYTHONUNBUFFERED"] = "1"
-        env["TOKENIZERS_PARALLELISM"] = "false"
-        env["HF_HUB_DISABLE_TELEMETRY"] = "1"
         if offline {
             env["HF_HUB_OFFLINE"] = "1"
             env["TRANSFORMERS_OFFLINE"] = "1"
@@ -156,6 +171,7 @@ final class ServerProcess: ObservableObject {
     var statusText: String {
         switch status {
         case .stopped: return "TTS server stopped"
+        case .settingUp(let m, let f): return f.map { String(format: "%@ — %d%%", m, Int($0 * 100)) } ?? m
         case .starting: return "Starting TTS server…"
         case .loadingModel: return "Loading voice model…"
         case .ready: return "Local TTS ready"

@@ -167,6 +167,7 @@ struct PlayerView: View {
 
     private var statusColor: Color {
         switch server.status {
+        case .settingUp: return .blue
         case .ready: return settings.engine == "system" ? .blue : .green
         case .starting, .loadingModel: return .yellow
         case .failed: return .orange
