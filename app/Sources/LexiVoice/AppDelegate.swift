@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var panel: NSPanel?
     var vocabWindow: NSWindow?
     var settingsWindow: NSWindow?
+    var guideWindow: NSWindow?
     var debugLog: DebugLog?
     private var bag = Set<AnyCancellable>()
 
@@ -24,8 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupStatusItem()
         model.showPanel = { [weak self] in self?.showPanel(activate: false) }
         registerHotkeys()
+        if let i = CommandLine.arguments.firstIndex(of: "--render-guide"), i + 1 < CommandLine.arguments.count {
+            renderGuide(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+            exit(0)
+        }
         model.start()
-        if !AXPermission.isTrusted {
+        let automated = CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--headless")
+        if !automated && !UserDefaults.standard.bool(forKey: "guideShown") {
+            // First launch: the guide walks through the Accessibility grant itself.
+            UserDefaults.standard.set(true, forKey: "guideShown")
+            showGuide()
+        } else if !automated && !AXPermission.isTrusted {
             showPanel(activate: true)
             AXPermission.request()
         }
@@ -133,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Show Player  ⌃⌥P") { [weak self] in self?.showPanel(activate: true) })
         menu.addItem(item("Vocabulary…") { [weak self] in self?.showVocabulary() })
         menu.addItem(item("Settings…", ",") { [weak self] in self?.showSettings() })
+        menu.addItem(item("How to Use LexiVoice…") { [weak self] in self?.showGuide() })
         menu.addItem(.separator())
         menu.addItem(item("Quit LexiVoice", "q") { NSApp.terminate(nil) })
     }
@@ -212,6 +223,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func showGuide() {
+        if guideWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 660), styleMask: [.titled, .closable],
+                             backing: .buffered, defer: false)
+            w.title = "How to Use LexiVoice"
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: guideView(close: { [weak w] in w?.close() }))
+            w.center()
+            guideWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        guideWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func guideView(close: @escaping () -> Void) -> GuideView {
+        GuideView(model: model, server: model.server, capture: model.capture, shortcuts: shortcutList, close: close)
+    }
+
+    /// `--render-guide <file.png>`: draws the guide offscreen (the window is never shown) for checks and docs.
+    func renderGuide(to url: URL) {
+        let view = NSHostingView(rootView: guideView(close: {}))
+        let w = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 540, height: 660), styleMask: [.borderless],
+                         backing: .buffered, defer: false)
+        w.contentView = view
+        w.backgroundColor = .windowBackgroundColor
+        w.ignoresMouseEvents = true
+        // Far outside every display, so it is drawn but never visible.
+        w.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        w.orderFrontRegardless()
+        view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        w.displayIfNeeded()
+        defer { w.orderOut(nil) }
+        // SwiftUI draws into layers, which cacheDisplay misses, so render the layer tree instead.
+        let scale: CGFloat = 2
+        guard let layer = view.layer,
+              let ctx = CGContext(data: nil, width: Int(view.bounds.width * scale), height: Int(view.bounds.height * scale),
+                                  bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        ctx.translateBy(x: 0, y: view.bounds.height * scale)
+        ctx.scaleBy(x: scale, y: -scale)   // the hosting view's layers are flipped
+        ctx.setFillColor(NSColor.windowBackgroundColor.cgColor)
+        ctx.fill(view.bounds)
+        layer.render(in: ctx)
+        guard let img = ctx.makeImage() else { return }
+        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: url)
     }
 
     // MARK: hotkeys
