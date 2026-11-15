@@ -52,9 +52,11 @@ struct GuideView: View {
             VStack(alignment: .leading, spacing: 10) {
                 row(ok: capture.trusted,
                     title: capture.trusted ? "Accessibility access is on" : "Allow Accessibility access",
-                    detail: "LexiVoice reads text from other apps through macOS Accessibility. It only reads what you select and new AI answers, and nothing leaves your Mac.") {
+                    detail: capture.trusted
+                        ? "LexiVoice reads text from other apps through macOS Accessibility. It only reads what you select and new AI answers, and nothing leaves your Mac."
+                        : "System Settings › Privacy & Security › Accessibility is open. Turn on the switch next to LexiVoice; this check turns green by itself. LexiVoice only reads what you select and new AI answers, and nothing leaves your Mac.") {
                     if !capture.trusted {
-                        Button("Open Settings…") { AXPermission.request(); AXPermission.openSettings() }
+                        Button("Open Settings Again") { AXPermission.request(); AXPermission.openSettings() }
                     }
                 }
                 Divider()

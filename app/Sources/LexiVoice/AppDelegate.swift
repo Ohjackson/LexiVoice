@@ -31,14 +31,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         model.start()
         let automated = CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--headless")
-        if !automated && !UserDefaults.standard.bool(forKey: "guideShown") {
-            // First launch: the guide walks through the Accessibility grant itself.
+        if !automated {
+            let firstLaunch = !UserDefaults.standard.bool(forKey: "guideShown")
             UserDefaults.standard.set(true, forKey: "guideShown")
-            showGuide()
-        } else if !automated && !AXPermission.isTrusted {
-            showPanel(activate: true)
-            AXPermission.request()
+            // The guide opens on first launch, and whenever a permission is still missing.
+            if firstLaunch || !AXPermission.isTrusted { showGuide() }
+            if !AXPermission.isTrusted { openAccessibilitySettings() }
         }
+        // Once the switch is turned on, bring the guide back so the user sees the green check.
+        model.capture.$trusted.dropFirst().filter { $0 }.sink { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, let w = self.guideWindow, w.isVisible else { return }
+                NSApp.activate(ignoringOtherApps: true)
+                w.makeKeyAndOrderFront(nil)
+                self.model.flash("Accessibility access is on")
+            }
+        }.store(in: &bag)
         if CommandLine.arguments.contains("--show-player") { showPanel(activate: true) }
         if CommandLine.arguments.contains("--self-test") {
             if debugLog == nil { debugLog = DebugLog(model: model) }
@@ -95,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Retry Setup / Restart Engine") { [weak self] in self?.model.server.restart() })
         }
         if !model.capture.trusted {
-            menu.addItem(item("Grant Accessibility Access…") { AXPermission.request(); AXPermission.openSettings() })
+            menu.addItem(item("Grant Accessibility Access…") { [weak self] in self?.openAccessibilitySettings() })
         }
         menu.addItem(.separator())
         menu.addItem(item("Auto-read AI Responses", on: st.autoPlay, enabled: st.enabled) { st.autoPlay.toggle() })
@@ -223,6 +231,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Registers LexiVoice in the Accessibility list (system prompt) and opens that settings page directly,
+    /// so the user only has to turn the switch on. The grant itself is always the user's.
+    func openAccessibilitySettings() {
+        AXPermission.request()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { AXPermission.openSettings() }
     }
 
     func showGuide() {
