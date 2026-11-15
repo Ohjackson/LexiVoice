@@ -104,7 +104,7 @@ struct GuideView: View {
         ("sparkles", "AI answers read themselves",
          "New answers in ChatGPT, Claude and browsers are read automatically while their window is visible. Turn this off with Auto-read AI Responses in the menu."),
         ("book.closed", "Study with the player",
-         "Press ⌃⌥P to show or hide the player. Click a sentence to hear it again. Select a word and press ⌘S to save it with its sentence to Vocabulary."),
+         "Press ⌘; (or ⌃⌥P) to show or hide the player. Click a sentence to hear it again. Select a word and press ⌘S to save it with its sentence to Vocabulary."),
     ]
 
     private var stepsSection: some View {

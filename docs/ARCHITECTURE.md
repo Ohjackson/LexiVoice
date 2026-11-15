@@ -115,7 +115,8 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
   - Select a word and press ⌘S, or use the context menu, to save it. You can also save it with a note.
 - **Global hotkeys**, all ⌃⌥ + key:
   - Space: play/pause. ←/→: previous/next. R: repeat. Period: stop.
-  - S: save the selection from any app. E: read the selection. A: toggle auto-read. P: show the player. L: jump to the latest response.
+  - S: save the selection from any app. E: read the selection. A: turn LexiVoice on or off. P: show or hide the player. L: jump to the latest response.
+- **⌘;** also shows or hides the player, like a quick-note app: the player opens in front with keyboard focus, and the next press closes it. While LexiVoice runs, ⌘; no longer reaches other apps (in some text editors it checks spelling).
 - **`VocabularyStore`** (SQLite with WAL and `user_version` migrations). Each entry holds the term, the context sentence, the source app, title and URL, notes, and a times-saved counter.
   - The same term saved in the same context counts once.
   - Supports search, delete and notes.

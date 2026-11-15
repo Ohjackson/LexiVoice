@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Read Clipboard") { [weak self] in self?.model.readClipboard() })
         menu.addItem(item("Save Selected Word  ⌃⌥S") { [weak self] in self?.saveSelectionHotkey() })
         menu.addItem(.separator())
-        menu.addItem(item((panel?.isVisible == true ? "Hide" : "Show") + " Player  ⌃⌥P") { [weak self] in self?.togglePanel() })
+        menu.addItem(item((panel?.isVisible == true ? "Hide" : "Show") + " Player  ⌘;") { [weak self] in self?.togglePanel() })
         menu.addItem(item("Vocabulary…") { [weak self] in self?.showVocabulary() })
         menu.addItem(item("Settings…", ",") { [weak self] in self?.showSettings() })
         menu.addItem(item("How to Use LexiVoice…") { [weak self] in self?.showGuide() })
@@ -314,6 +314,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .init(id: 8, keyCode: UInt32(kVK_ANSI_E), modifiers: m, label: "Read selection", display: "⌃⌥E") { [weak self] in self?.model.readSelectionFromAnywhere() },
             .init(id: 9, keyCode: UInt32(kVK_ANSI_P), modifiers: m, label: "Show / hide player", display: "⌃⌥P") { [weak self] in self?.togglePanel() },
             .init(id: 10, keyCode: UInt32(kVK_ANSI_L), modifiers: m, label: "Jump to latest response", display: "⌃⌥L") { p.jumpToLatest() },
+            // Main open/close shortcut, like a quick-note app: opens the player in front with focus, closes it on the next press.
+            .init(id: 11, keyCode: UInt32(kVK_ANSI_Semicolon), modifiers: UInt32(cmdKey), label: "Show / hide player", display: "⌘;") { [weak self] in
+                self?.togglePanel()
+            },
         ]
         hotkeys.register(list)
         shortcutList = list.map { ($0.label, $0.display + (hotkeys.failed.contains($0.display) ? " (in use by another app)" : "")) }

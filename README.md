@@ -59,6 +59,7 @@ The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same poin
   - R: repeat
   - Period: stop
   - L: jump to the latest response
+- **⌘;** shows or hides the player from any app (⌃⌥P does the same).
 - In the player:
   - Click a sentence to replay it.
   - Select a word and press ⌘S to save it, or right-click › Save with Note….
