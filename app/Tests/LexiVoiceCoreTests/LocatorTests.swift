@@ -66,6 +66,28 @@ final class LocatorTests: XCTestCase {
         XCTAssertEqual(sents, ["Overview", "Use the docs today.", "It helps.", "Step one", "Step two", "[code block]", "Name, Age", "Ann, 30", "Done."])
     }
 
+    /// ChatGPT 2026 markup: hashed class names, each turn labelled by a hidden "You said:" / "ChatGPT said:" heading.
+    func testChatGPTTurnsByHiddenHeading() {
+        func srHeading(_ s: String) -> FakeNode { FakeNode(role: "AXHeading", classList: ["sr-only", "m-0"], children: [text(s, y: 0)]) }
+        let user = group(["BQZwFn7g"], [srHeading("You said:"), group(["text-size-chat", "whitespace-pre-wrap"], [text("My private question", y: 10)]),
+                                        FakeNode(role: "AXButton", children: [text("Edit", y: 12)])])
+        let answer = group(["BQZwFn7g"], [srHeading("ChatGPT said:"),
+                                          group(["kDAqPLZc", "dOmvsSM7"], [text("First sentence here.", y: 20)]),
+                                          group(["kDAqPLZc", "dOmvsSM7"], [text("Second one.", y: 40)]),
+                                          group([], [FakeNode(role: "AXButton", children: [text("Copy", y: 60)])])])
+        let user2 = group(["BQZwFn7g"], [srHeading("나의 말:"), group(["whitespace-pre-wrap"], [text("질문", y: 80)])])
+        let answer2 = group(["BQZwFn7g"], [srHeading("ChatGPT의 말:"), group(["kDAqPLZc"], [text("Korean UI answer.", y: 100)])])
+        let web = FakeNode(role: "AXWebArea", url: "https://chatgpt.com/c/x",
+                           children: [group(["thread-scroll-container"], [user, answer, user2, answer2])])
+        let rs = ResponseLocator.responses(in: web, profile: chatgpt)
+        XCTAssertEqual(rs.count, 2)
+        XCTAssertEqual(ResponseLocator.blocks(from: rs[0]).map(\.text), ["First sentence here.", "Second one."])
+        XCTAssertEqual(ResponseLocator.blocks(from: rs[1]).map(\.text), ["Korean UI answer."])
+        let all = rs.flatMap { ResponseLocator.blocks(from: $0) }.map(\.text).joined(separator: " ")
+        XCTAssertFalse(all.contains("private"))
+        XCTAssertFalse(all.contains("said"))
+    }
+
     func testClaudeExclusion() {
         let user = group(["font-user-message"], [text("hidden", y: 0)])
         let resp = group(["font-claude-response"], [group([], [text("Visible answer.", y: 20)])])

@@ -15,10 +15,16 @@ public struct SiteProfile: Codable, Equatable, Sendable, Identifiable {
     /// Elements (or ancestors) with these markers are never read (e.g. the user's own messages).
     public var excludeMarkers: [String]
     public var enabled: Bool = true
+    /// A group whose direct child is a heading containing one of these strings is an assistant turn.
+    /// Sites label each turn with a screen-reader-only heading ("ChatGPT said:", Korean "ChatGPT의 말:"),
+    /// which survives redesigns that rename or hash the CSS classes.
+    public var assistantHeadings: [String]?
 
-    public init(id: String, name: String, hosts: [String], bundleIDs: [String], responseMarkers: [String], excludeMarkers: [String] = [], enabled: Bool = true) {
+    public init(id: String, name: String, hosts: [String], bundleIDs: [String], responseMarkers: [String], excludeMarkers: [String] = [],
+                assistantHeadings: [String]? = nil, enabled: Bool = true) {
         self.id = id; self.name = name; self.hosts = hosts; self.bundleIDs = bundleIDs
-        self.responseMarkers = responseMarkers; self.excludeMarkers = excludeMarkers; self.enabled = enabled
+        self.responseMarkers = responseMarkers; self.excludeMarkers = excludeMarkers
+        self.assistantHeadings = assistantHeadings; self.enabled = enabled
     }
 
     public func matches(host: String) -> Bool {
@@ -43,7 +49,8 @@ public enum SiteProfiles {
     public static let builtIn: [SiteProfile] = [
         SiteProfile(id: "chatgpt", name: "ChatGPT", hosts: ["chatgpt.com", "chat.openai.com"],
                     bundleIDs: ["com.openai.chat", "com.openai.codex"],
-                    responseMarkers: ["markdown"], excludeMarkers: ["user-message", "whitespace-pre-wrap"]),
+                    responseMarkers: ["markdown"], excludeMarkers: ["user-message", "whitespace-pre-wrap"],
+                    assistantHeadings: ["ChatGPT"]),
         SiteProfile(id: "claude", name: "Claude", hosts: ["claude.ai"],
                     bundleIDs: ["com.anthropic.claudefordesktop"],
                     responseMarkers: ["font-claude-response", "font-claude-message"], excludeMarkers: ["font-user-message"]),

@@ -51,11 +51,25 @@ public enum ResponseLocator {
             if profile.isExcluded(classList: cl) { return }
             if profile.isResponse(classList: cl) { out.append(n); return }
             if n.role == "AXStaticText" { return }
-            for c in n.children { walk(c, depth + 1) }
+            let kids = n.children
+            if let heads = profile.assistantHeadings, !heads.isEmpty,
+               kids.contains(where: { isTurnHeading($0, heads) }) { out.append(n); return }
+            for c in kids { walk(c, depth + 1) }
         }
         walk(root, 0)
         return out
     }
+
+    /// A heading that names the assistant, e.g. ChatGPT's hidden "ChatGPT said:".
+    static func isTurnHeading<N: AXNodeLike>(_ n: N, _ markers: [String]) -> Bool {
+        guard n.role == "AXHeading" else { return false }
+        let t = n.children.filter { $0.role == "AXStaticText" }.map(\.stringValue).joined()
+        guard !t.isEmpty, t.count < 60 else { return false }
+        return markers.contains { t.localizedCaseInsensitiveContains($0) }
+    }
+
+    /// Screen-reader-only elements ("ChatGPT said:") are never shown, so they are never read.
+    static func isScreenReaderOnly<N: AXNodeLike>(_ n: N) -> Bool { n.classList.contains("sr-only") }
 
     static let codeMarkers = ["hljs", "language-", "code-block", "codeblock", "code_block", "prism"]
 
@@ -122,6 +136,7 @@ public enum ResponseLocator {
                 buf += v
                 return
             case "AXHeading":
+                if isScreenReaderOnly(n) { return }
                 flush()
                 blocks.append((TextBlock(.heading, allText(n, depth + 1).trimmingCharacters(in: .whitespacesAndNewlines)), n))
                 lastContainer = -1
