@@ -13,17 +13,22 @@ Nothing leaves the machine after the one-time download on first launch.
 ## Install
 Requirements: a Mac with Apple Silicon, macOS 15 or later, internet for the first launch, and about 1.7 GB of disk.
 
+### One line (recommended)
+The repository is private, so this uses the [GitHub CLI](https://cli.github.com), signed in once with `gh auth login`:
+```bash
+gh api repos/Ohjackson/LexiVoice/contents/scripts/install-latest.sh -H "Accept: application/vnd.github.raw" | bash
+```
+It downloads the latest release, installs `/Applications/LexiVoice.app` (replacing an older one) and opens it. Run the same line again to update. Then:
+1. The first launch sets the app up by itself: a private Python, the speech packages, the Kokoro model and 13 voices (about 1 GB, a minute or so on a fast connection). The menu bar shows the progress. Homebrew, a system Python and this repository are not needed.
+2. LexiVoice opens **System Settings › Privacy & Security › Accessibility** and the **How to Use** guide by itself. Turn on the switch next to LexiVoice; the guide shows a green check when it is on. macOS does not let an app turn this on for you.
+
+### From the DMG
 1. Download `LexiVoice-<version>.dmg` from the [latest release](https://github.com/Ohjackson/LexiVoice/releases/latest). Open it and drag **LexiVoice** onto **Applications**.
-2. Open LexiVoice from Applications. This build is signed with a development certificate and is not notarized, so macOS blocks the first launch. Allow it in System Settings › Privacy & Security › "Open Anyway", or run:
+2. A downloaded copy is blocked on first launch, because this build is signed with a development certificate and not notarized. Allow it in System Settings › Privacy & Security › "Open Anyway", or run:
    ```bash
    xattr -dr com.apple.quarantine /Applications/LexiVoice.app
    ```
-3. On first launch the app sets itself up. The menu bar status shows the progress:
-   - It installs a private Python and the speech packages (about 600 MB).
-   - It downloads the Kokoro model and its 13 voices (about 350 MB).
-
-   This takes a few minutes, once. Homebrew, a system Python and this repository are not needed.
-4. Turn on LexiVoice in System Settings › Privacy & Security › Accessibility. The **How to Use LexiVoice** guide opens on first launch and has a button for this.
+3. Continue with the two steps above: the automatic setup, then the Accessibility switch.
 
 If setup fails (for example without internet), choose **Retry Setup** in the menu. The log is `~/Library/Logs/LexiVoice/setup.log`.
 
@@ -69,7 +74,7 @@ The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same poin
 - `server/`: loopback-only FastAPI TTS sidecar with replaceable engine adapters: kokoro (MLX), kokoro-onnx, pocket and qwen3.
 - `bench/bench.py`: reproducible TTS benchmark measuring latency, RTF, RSS and ASR WER.
 - `tests/e2e/stream.html`: a local streaming AI-chat simulator for end-to-end checks.
-- `scripts/`: `package.sh` (DMG), `build_app.sh` (app bundle, `--dev` for a checkout build), `install.sh` and `start.sh` (development), `make_icon.swift` (draws `assets/icon.png`).
+- `scripts/`: `install-latest.sh` (one-line install), `package.sh` (DMG), `build_app.sh` (app bundle, `--dev` for a checkout build), `install.sh` and `start.sh` (development), `make_icon.swift` (draws `assets/icon.png`).
 - `docs/`:
   - [ARCHITECTURE.md](docs/ARCHITECTURE.md)
   - [VERIFICATION.md](docs/VERIFICATION.md)

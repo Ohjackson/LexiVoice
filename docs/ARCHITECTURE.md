@@ -108,7 +108,7 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
 
 ## Learning features
 
-- **How to Use guide** (`GuideView`): opens once on first launch (`guideShown` in user defaults) and from the menu bar afterwards. It shows the Accessibility state with a button to grant it, the voice state with a test sentence, the four ways to use the app, and the shortcut list.
+- **How to Use guide** (`GuideView`): opens on first launch (`guideShown` in user defaults), on every launch while Accessibility access is missing, and from the menu bar. While access is missing, LexiVoice also registers itself in the Accessibility list (`AXIsProcessTrustedWithOptions` prompt) and opens that settings page, so only the switch is left. When the switch is turned on, the guide comes back to the front with a green check. It shows the Accessibility state with a button to grant it, the voice state with a test sentence, the four ways to use the app, and the shortcut list.
 - **Transcript** (`TranscriptView`, NSTextView):
   - Appends in place while streaming; highlights the current sentence and word.
   - A click with no selection replays that sentence.
@@ -147,7 +147,7 @@ Every engine implements `load`, `synthesize(text, voice, speed) → Synthesis(au
 
 ## Packaging and first launch
 
-`scripts/package.sh` builds the self-contained app and wraps it in `dist/LexiVoice-<version>.dmg`, which holds the app and an Applications shortcut.
+`scripts/package.sh` builds the self-contained app and wraps it in `dist/LexiVoice-<version>.dmg`, which holds the app and an Applications shortcut. `scripts/install-latest.sh` installs the DMG of the latest GitHub release with the GitHub CLI. Files fetched that way carry no quarantine flag, so Gatekeeper does not ask.
 
 What the bundle holds (about 34 MB; the DMG is about 18 MB):
 - `Contents/MacOS/LexiVoice`: the Swift app.
