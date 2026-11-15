@@ -66,7 +66,9 @@ The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same poin
 - Read or save text from any app:
   - ⌃⌥E reads the selection.
   - ⌃⌥S saves the selected word.
-- **Vocabulary…**: search, notes, delete, and export to CSV, JSON or Anki TSV, plus backup.
+- **Vocabulary…** (menu bar or the book button in the player): a table of saved words with their sentence, source and date, plus search, notes, delete, backup and export to CSV, JSON, Anki TSV or a Markdown table.
+  - **Copy for AI** copies the selected words (or all shown) as a Markdown table with a study request, ready to paste into ChatGPT or Claude.
+  - The data is in `~/Library/Application Support/LexiVoice/vocabulary.sqlite3`.
 
 ## Layout
 - `app/`: Swift package.

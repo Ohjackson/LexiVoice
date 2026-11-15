@@ -51,6 +51,15 @@ final class VocabularyTests: XCTestCase {
         XCTAssertEqual(json.first?["term"] as? String, "quirk")
         let anki = String(decoding: try s.export(.ankiTSV), as: UTF8.self)
         XCTAssertTrue(anki.contains("quirk\tA \"strange\" <b>quirk</b>, really.\tSafari"))
+        try s.save(term: "a|b", context: "Pipes | and\nnew lines.", source: .manual, notes: "note")
+        let md = String(decoding: try s.export(.markdown), as: UTF8.self)
+        let rows = md.split(separator: "\n")
+        XCTAssertEqual(rows.count, 4)
+        XCTAssertTrue(rows[0].hasPrefix("| # | Word / phrase | Context |"))
+        XCTAssertTrue(md.contains("| a\\|b | Pipes \\| and new lines. | note |"))
+        let prompt = VocabularyStore.aiPrompt(try s.all())
+        XCTAssertTrue(prompt.contains("quiz"))
+        XCTAssertTrue(prompt.hasSuffix(md))
     }
 
     func testBackupCreatesCopy() throws {

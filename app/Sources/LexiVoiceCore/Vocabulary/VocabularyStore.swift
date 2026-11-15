@@ -161,9 +161,13 @@ public final class VocabularyStore: @unchecked Sendable {
     // MARK: export
 
     public enum ExportFormat: String, CaseIterable, Sendable {
-        case csv, json, ankiTSV
-        public var fileExtension: String { self == .json ? "json" : (self == .csv ? "csv" : "tsv") }
-        public var label: String { self == .csv ? "CSV" : (self == .json ? "JSON" : "Anki (TSV)") }
+        case csv, json, ankiTSV, markdown
+        public var fileExtension: String {
+            switch self { case .csv: "csv"; case .json: "json"; case .ankiTSV: "tsv"; case .markdown: "md" }
+        }
+        public var label: String {
+            switch self { case .csv: "CSV"; case .json: "JSON"; case .ankiTSV: "Anki (TSV)"; case .markdown: "Markdown table" }
+        }
     }
 
     public func export(_ format: ExportFormat, entries: [VocabEntry]? = nil) throws -> Data {
@@ -193,7 +197,36 @@ public final class VocabularyStore: @unchecked Sendable {
                 out += "\(clean(e.term))\t\(back)\t\(clean(e.sourceApp))\n"
             }
             return Data(out.utf8)
+        case .markdown:
+            return Data(Self.markdownTable(items).utf8)
         }
+    }
+
+    /// A Markdown table of the entries: readable as a table and easy for an AI chat to parse.
+    public static func markdownTable(_ items: [VocabEntry]) -> String {
+        func cell(_ s: String) -> String {
+            s.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+        }
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        var out = "| # | Word / phrase | Context | Notes | Source | Saved |\n|---|---|---|---|---|---|\n"
+        for (i, e) in items.enumerated() {
+            out += "| \(i + 1) | \(cell(e.term)) | \(cell(e.context)) | \(cell(e.notes)) | \(cell(e.sourceApp)) | \(day.string(from: e.createdAt)) |\n"
+        }
+        return out
+    }
+
+    /// Clipboard text for pasting into an AI chat: a short study request followed by the table.
+    public static func aiPrompt(_ items: [VocabEntry]) -> String {
+        """
+        These are English words and phrases I saved while studying, each with the sentence where I met it.
+        For each one, give a short meaning in Korean, explain how it is used in that sentence, and add one new example sentence.
+        Then make a 5-question quiz from these words.
+
+        \(markdownTable(items))
+        """
     }
 
     // MARK: sqlite helpers

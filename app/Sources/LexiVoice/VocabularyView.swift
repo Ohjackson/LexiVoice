@@ -20,6 +20,9 @@ struct VocabularyView: View {
                 TextField("Search words, sentences, notes", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
                 Text("\(entries.count) of \(total)").font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                Button { copyForAI() } label: { Label("Copy for AI", systemImage: "sparkles") }
+                    .disabled(entries.isEmpty)
+                    .help("Copy the selected words (or all shown) as a Markdown table with a study request, ready to paste into an AI chat")
                 Menu("Export") {
                     ForEach(VocabularyStore.ExportFormat.allCases, id: \.self) { f in
                         Button(f.label + "…") { export(f) }
@@ -99,6 +102,15 @@ struct VocabularyView: View {
     private func reload() {
         entries = (try? model.vocab?.all(search: search)) ?? []
         total = (try? model.vocab?.count()) ?? 0
+    }
+
+    private func copyForAI() {
+        let picked = entries.filter { selection.contains($0.id) }
+        let items = picked.isEmpty ? entries : picked
+        guard !items.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(VocabularyStore.aiPrompt(items), forType: .string)
+        model.flash("Copied \(items.count) word(s) for AI")
     }
 
     private func export(_ f: VocabularyStore.ExportFormat) {
