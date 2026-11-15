@@ -61,6 +61,8 @@ public final class ResponseTracker {
     private var lastBlocks: [TextBlock] = []
     /// Last response count seen per source, to recognise "a new message just appeared".
     private var lastIndexBySource: [String: (index: Int, title: String, url: String)] = [:]
+    /// Text length last seen per source, to tell whether another window's response is growing.
+    private var lastLengthBySource: [String: Int] = [:]
 
     public init(config: Config = .init()) { self.config = config }
 
@@ -72,6 +74,7 @@ public final class ResponseTracker {
         current = nil
         lastBlocks = []
         lastIndexBySource.removeAll()
+        lastLengthBySource.removeAll()
     }
 
     private static func length(_ blocks: [TextBlock]) -> Int { blocks.reduce(0) { $0 + $1.text.count } }
@@ -80,7 +83,21 @@ public final class ResponseTracker {
         var events: [TrackerEvent] = []
         let len = Self.length(snap.blocks)
         let prevSeen = lastIndexBySource[snap.sourceKey]
+        let prevLength = lastLengthBySource[snap.sourceKey]
         lastIndexBySource[snap.sourceKey] = (snap.responseIndex, snap.source.title, snap.source.url)
+        lastLengthBySource[snap.sourceKey] = len
+
+        // Several windows are scanned in turn (the front app every 0.35 s, other visible ones every ~1.4 s).
+        // Another window takes over only when something new happens there: a message that just appeared,
+        // or its latest response growing. Otherwise the response being read keeps going.
+        var takeOverLive = false
+        if let c = current, c.sourceKey != snap.sourceKey {
+            let newMessage = prevSeen.map { snap.responseIndex == $0.index + 1 } ?? false
+            let sameResponse = prevSeen?.index == snap.responseIndex
+            let growing = sameResponse && (prevLength.map { len > $0 } ?? false)
+            guard newMessage || growing else { return events }
+            takeOverLive = true
+        }
 
         let isDifferentResponse: Bool = {
             guard let c = current else { return true }
@@ -91,7 +108,7 @@ public final class ResponseTracker {
             // A brand-new message in the same conversation (count grew by one, same window title/url) is live.
             // Anything else (first attach, conversation switch, other window) starts as history and only becomes
             // live if we then observe it growing.
-            var live = snap.observedGrowing
+            var live = snap.observedGrowing || takeOverLive
             if let p = prevSeen, snap.responseIndex == p.index + 1, p.url == snap.source.url || snap.source.url.isEmpty {
                 live = true
             }

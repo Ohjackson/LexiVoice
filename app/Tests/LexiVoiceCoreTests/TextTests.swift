@@ -116,6 +116,28 @@ final class TrackerTests: XCTestCase {
         XCTAssertTrue(live2)
     }
 
+    /// Two visible windows are scanned in turn. An unchanged answer in the other window must not take over
+    /// (that restarted playback every 1.4 s); a new message or growing text there does.
+    func testOtherWindowTakesOverOnlyWithSomethingNew() {
+        let t = ResponseTracker()
+        let t0 = Date()
+        _ = t.ingest(snap("Big old answer. Lots of text.", index: 7, key: "app"), now: t0)
+        _ = t.ingest(snap("Earlier reply.", index: 2, key: "safari"), now: t0 + 0.1)   // first sight: ignored
+        guard case let .newResponse(_, _, _, live) = t.ingest(snap("Great! We can", index: 3, key: "safari"), now: t0 + 0.4).first
+        else { return XCTFail("new message in the other window should take over") }
+        XCTAssertTrue(live)
+        let id = t.currentID
+        // the app window comes round again, unchanged: no events, the Safari answer stays current
+        XCTAssertTrue(t.ingest(snap("Big old answer. Lots of text.", index: 7, key: "app"), now: t0 + 1.4).isEmpty)
+        let ev = t.ingest(snap("Great! We can chat. Since", index: 3, key: "safari"), now: t0 + 1.5)
+        XCTAssertEqual(t.currentID, id)
+        XCTAssertTrue(ev.contains { if case let .appended(_, s) = $0 { return s.map(\.display) == ["We can chat."] }; return false })
+        // the app window starts growing: it takes over, live
+        guard case let .newResponse(_, _, _, live2) = t.ingest(snap("Big old answer. Lots of text. More", index: 7, key: "app"), now: t0 + 3).first
+        else { return XCTFail("growing text in the other window should take over") }
+        XCTAssertTrue(live2)
+    }
+
     func testGrowthAppendsWithoutDuplicates() {
         let t = ResponseTracker()
         let t0 = Date()
