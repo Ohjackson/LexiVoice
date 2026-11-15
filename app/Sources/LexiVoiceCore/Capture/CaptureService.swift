@@ -96,7 +96,7 @@ public final class CaptureService: ObservableObject {
     }
 
     private func updateStatus() {
-        let names = appInfo.values.map(\.name).sorted()
+        let names = Set(appInfo.values.map(\.name)).sorted()
         statusLine = names.isEmpty ? "No supported AI app or browser running" : "Watching: " + names.joined(separator: ", ")
     }
 
