@@ -13,7 +13,7 @@ Nothing leaves the machine after the one-time download on first launch.
 ## Install
 Requirements: a Mac with Apple Silicon, macOS 15 or later, internet for the first launch, and about 1.7 GB of disk.
 
-1. Open `LexiVoice-<version>.dmg` and drag **LexiVoice** onto **Applications**.
+1. Download `LexiVoice-<version>.dmg` from the [latest release](https://github.com/Ohjackson/LexiVoice/releases/latest). Open it and drag **LexiVoice** onto **Applications**.
 2. Open LexiVoice from Applications. This build is signed with a development certificate and is not notarized, so macOS blocks the first launch. Allow it in System Settings › Privacy & Security › "Open Anyway", or run:
    ```bash
    xattr -dr com.apple.quarantine /Applications/LexiVoice.app
