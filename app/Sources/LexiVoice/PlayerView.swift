@@ -62,7 +62,11 @@ struct PlayerView: View {
                 Circle().fill(statusColor).frame(width: 8, height: 8).help(server.statusText)
                 Text(sourceLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Spacer()
-                Toggle("Auto", isOn: $settings.autoPlay).toggleStyle(.switch).controlSize(.mini).help("Automatically read new AI responses (⌃⌥A)")
+                Toggle("On", isOn: $settings.enabled).toggleStyle(.switch).controlSize(.mini)
+                    .help("Turn LexiVoice on or off (⌃⌥A). While off, nothing is captured or read.")
+                Toggle("Auto", isOn: $settings.autoPlay).toggleStyle(.switch).controlSize(.mini)
+                    .disabled(!settings.enabled)
+                    .help("Automatically read new AI responses")
             }
             HStack(spacing: 4) {
                 iconButton("backward.end.fill", "Previous sentence (⌃⌥←)") { player.previous() }
@@ -141,9 +145,10 @@ struct PlayerView: View {
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: "waveform").font(.largeTitle).foregroundStyle(.secondary)
-            Text("Waiting for an AI response").font(.headline)
-            Text(capture.trusted ? capture.statusLine : "Accessibility access is required to detect responses in ChatGPT, Claude and browsers.")
+            Image(systemName: settings.enabled ? "waveform" : "speaker.slash").font(.largeTitle).foregroundStyle(.secondary)
+            Text(settings.enabled ? "Waiting for an AI response" : "LexiVoice is off").font(.headline)
+            Text(!settings.enabled ? "Turn on the switch at the top right (or press ⌃⌥A) to read selections and AI responses."
+                 : capture.trusted ? capture.statusLine : "Accessibility access is required to detect responses in ChatGPT, Claude and browsers.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 Button("Read Clipboard") { model.readClipboard() }
