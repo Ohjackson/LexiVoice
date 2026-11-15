@@ -8,7 +8,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/LexiVoice.app"
-VERSION="0.2.0"
+VERSION="0.2.1"
 DEV=0; [[ "${1:-}" == "--dev" ]] && DEV=1
 
 UV="$(command -v uv || true)"
