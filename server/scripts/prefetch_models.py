@@ -1,6 +1,6 @@
 """Download the models needed for offline use. The app runs this once on first launch.
 
-    python scripts/prefetch_models.py            # Kokoro on MLX (default engine, all 13 voices)
+    python scripts/prefetch_models.py            # Kokoro on MLX (default engine, English and Japanese voices)
     python scripts/prefetch_models.py --onnx     # + Kokoro ONNX CPU fallback (needs the "onnx" extra)
     python scripts/prefetch_models.py --qwen     # + Qwen3-TTS 0.6B (~1.2 GB)
     python scripts/prefetch_models.py --all      # everything, including Pocket TTS ("pocket" extra)
@@ -81,14 +81,15 @@ _mlx = None
 
 
 def warm_voice(v):
-    """Downloads one more Kokoro voice pack, reusing the loaded model."""
+    """Downloads one more Kokoro voice pack, reusing the loaded model. A Japanese voice also builds
+    the Japanese pipeline once, so its dictionaries are loaded before the first offline run."""
     global _mlx
     from lexivoice_server.engines import KokoroMLX
 
     if _mlx is None:
         _mlx = KokoroMLX()
         _mlx.load()
-    _mlx.synthesize("Ready.", v, 1.0)
+    _mlx.synthesize("準備ができました。" if v.startswith("j") else "Ready.", v, 1.0)
 
 
 if __name__ == "__main__":

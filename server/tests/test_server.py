@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from lexivoice_server.app import create_app
 from lexivoice_server.engines import Synthesis, TTSEngine, Voice, estimate_word_timings
 from lexivoice_server.engines.base import estimate_ja_word_timings
+from lexivoice_server.engines.kokoro import KokoroMLX, KokoroONNX, _lang
 from lexivoice_server.manager import EngineManager
 
 TOKEN = "t0ken"
@@ -132,6 +133,20 @@ def assert_word_rule(text, words, duration):
     assert all(a.end <= b.start + 1e-6 for a, b in zip(words, words[1:]))
 
 
+def test_engines_lists_japanese_kokoro_voice():
+    c = TestClient(create_app(EngineManager(classes={"kokoro": KokoroMLX}), TOKEN, "kokoro"), base_url="http://127.0.0.1")
+    voices = {v["id"]: v for v in c.get("/engines", headers=H).json()["engines"][0]["voices"]}
+    assert voices["jf_alpha"]["lang"] == "ja" and voices["jf_alpha"]["accent"] == "Japanese"
+    assert voices["af_heart"]["lang"] == "en"
+
+
+def test_kokoro_voice_languages():
+    assert [_lang(v) for v in ("af_heart", "bf_emma", "jf_alpha", "jm_kumo")] == ["a", "b", "j", "j"]
+    assert "jf_alpha" not in {v.id for v in KokoroONNX.voices}  # espeak-ng reads Japanese differently
+    with pytest.raises(ValueError, match="Japanese"):
+        KokoroONNX().synthesize("こんにちは。", "jf_alpha", 1.0)
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -161,6 +176,22 @@ def test_estimate_ja_word_timings_empty():
     assert estimate_ja_word_timings("", 1.0) == []
     assert estimate_ja_word_timings("。、！", 1.0) == []
     assert estimate_ja_word_timings("こんにちは", 0) == []
+
+
+@pytest.mark.model
+def test_real_kokoro_mlx_japanese():
+    e = KokoroMLX()
+    e.load()
+    assert "j" not in e.model._pipelines  # built on the first Japanese sentence, not at start-up
+    text = "木の扉を開けると、紙とインクの匂いが静かに広がる。"
+    durs = {}
+    for speed in (1.0, 0.5, 2.0):
+        s = e.synthesize(text, "jf_alpha", speed)
+        durs[speed] = len(s.audio) / s.sample_rate
+        assert not s.timings_exact
+        assert_word_rule(text, s.words, durs[speed])
+    assert 2 < durs[1.0] < 8
+    assert durs[0.5] > 1.6 * durs[1.0] and durs[2.0] < 0.65 * durs[1.0]
 
 
 @pytest.mark.model

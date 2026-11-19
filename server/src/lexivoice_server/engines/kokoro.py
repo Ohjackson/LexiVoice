@@ -1,7 +1,10 @@
 """Kokoro-82M adapters (Apache-2.0 weights by hexgrad).
 
 * `KokoroMLX`  – MLX (Metal GPU) via mlx-audio (MIT). Gives model-derived word timestamps.
-* `KokoroONNX` – ONNX Runtime CPU via kokoro-onnx (MIT). Fallback; timings estimated.
+* `KokoroONNX` – ONNX Runtime CPU via kokoro-onnx (MIT). Fallback; timings estimated. English only.
+
+Japanese (`jf_alpha`) goes through misaki's Japanese G2P (fugashi + unidic-lite). The model gives no
+per-word timestamps there, so words are morphemes with estimated timings.
 """
 from __future__ import annotations
 
@@ -10,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .base import Synthesis, TTSEngine, Voice, WordTiming, estimate_word_timings
+from .base import Synthesis, TTSEngine, Voice, WordTiming, estimate_ja_word_timings, estimate_word_timings
 
 # Grades from hexgrad/Kokoro-82M VOICES.md (target quality / training duration).
 KOKORO_VOICES = [
@@ -27,7 +30,10 @@ KOKORO_VOICES = [
     Voice("bf_isabella", "Isabella", "British", "female", "grade C"),
     Voice("bm_george", "George", "British", "male", "grade C"),
     Voice("bm_fable", "Fable", "British", "male", "grade C"),
+    Voice("jf_alpha", "Alpha", "Japanese", "female", "grade C+", lang="ja"),
 ]
+# kokoro-onnx phonemizes with espeak-ng, which does not match misaki's Japanese reading.
+KOKORO_EN_VOICES = [v for v in KOKORO_VOICES if v.lang == "en"]
 
 
 def configure_espeak() -> None:
@@ -54,6 +60,9 @@ def configure_espeak() -> None:
 
 
 def _lang(voice: str) -> str:
+    """mlx-audio pipeline code: "a" American, "b" British, "j" Japanese."""
+    if voice.startswith(("jf_", "jm_")):
+        return "j"
     return "b" if voice.startswith("b") else "a"
 
 
@@ -73,7 +82,8 @@ class KokoroMLX(TTSEngine):
         from mlx_audio.tts.utils import load_model
 
         self.model = load_model(self.repo)
-        # Warm up both pipelines so the first real sentence is fast.
+        # Warm up both English pipelines so the first real sentence is fast. The Japanese pipeline
+        # is built on the first Japanese sentence instead, so English start-up does not wait for it.
         for v in ("af_heart", "bf_emma"):
             self.synthesize("Ready.", v, 1.0)
 
@@ -81,7 +91,8 @@ class KokoroMLX(TTSEngine):
         self.model = None
 
     def synthesize(self, text: str, voice: str, speed: float) -> Synthesis:
-        pipeline = self.model._get_pipeline(_lang(voice))
+        lang = _lang(voice)
+        pipeline = self.model._get_pipeline(lang)
         parts, words, offset = [], [], 0.0
         sr = 24000
         # split_pattern=None: the client already sends one sentence at a time.
@@ -101,6 +112,8 @@ class KokoroMLX(TTSEngine):
         if not parts:
             return Synthesis(np.zeros(0, np.float32), sr)
         audio = np.concatenate(parts)
+        if lang == "j":
+            return Synthesis(audio, sr, estimate_ja_word_timings(text, len(audio) / sr), timings_exact=False)
         exact = bool(words)
         if not words:
             words = estimate_word_timings(text, len(audio) / sr)
@@ -111,7 +124,7 @@ class KokoroONNX(TTSEngine):
     name = "kokoro-onnx"
     label = "Kokoro 82M (ONNX, CPU)"
     license = "Apache-2.0 weights (hexgrad); kokoro-onnx MIT"
-    voices = KOKORO_VOICES
+    voices = KOKORO_EN_VOICES
     default_voice = "af_heart"
 
     def __init__(self, model_dir: Path | None = None):
@@ -139,6 +152,8 @@ class KokoroONNX(TTSEngine):
         self.k = None
 
     def synthesize(self, text: str, voice: str, speed: float) -> Synthesis:
+        if _lang(voice) == "j":
+            raise ValueError("Japanese voices need the 'kokoro' (MLX) engine; 'kokoro-onnx' reads English only")
         lang = "en-gb" if voice.startswith("b") else "en-us"
         a, sr = self.k.create(text, voice=voice, speed=speed, lang=lang)
         a = np.asarray(a, dtype=np.float32)
