@@ -6,20 +6,26 @@ readme = "README.md"
 authors = [
     { name = "Jaehyun Ahn", email = "wogus3673@naver.com" }
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"  # mojimoji and fugashi ship wheels for 3.12; the app ignores .python-version
 # Default install = Kokoro on MLX only. misaki's "en" extra is listed by hand without
 # spacy-curated-transformers, which would pull in torch (~600 MB) that is never used.
+# misaki's "ja" extra uses pyopenjtalk-plus (arm64 wheels) since plain pyopenjtalk needs a compiler.
 dependencies = [
     "en-core-web-sm",
     "espeakng-loader",
     "fastapi>=0.162.5",
+    "fugashi",
+    "jaconv",
     "misaki>=0.9.4",
     "mlx-audio>=0.6.5",
+    "mojimoji",
     "num2words",
     "numpy>=2.5.4",
     "phonemizer-fork",
+    "pyopenjtalk-plus",
     "soundfile>=0.14.0",
     "spacy",
+    "unidic-lite",
     "uvicorn[standard]>=0.54.0",
 ]
 
