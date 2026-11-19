@@ -82,7 +82,13 @@ Chromium and Electron build their web accessibility tree only on request. LexiVo
   - Holds back the last sentence until more text arrives or the response is final, so a half-streamed sentence is never spoken.
   - Long sentences are split at about 280 characters.
   - Code blocks are shown as placeholders, hidden or read line by line. Tables are read row by row or shown as a placeholder.
-  - **English only** (on by default, menu "English Only"): `LanguageGate` checks each sentence. A sentence whose letters are less than 70 % Latin (Korean, Japanese, Chinese, Cyrillic…) is not English. Short Latin text counts as English. Longer Latin text goes to `NLLanguageRecognizer`, and is rejected only when another language has at least 0.7 probability and English less than 0.15. A rejected sentence stays in the transcript as a silent line. Read on drag ignores a selection with no English sentence.
+  - Japanese sentences end at 。！？ with no space after them; closing 」』） stay with the sentence. Long Japanese sentences are split at 、 at about 93 characters (a third of the English limit).
+  - **Spoken languages** (menu "Spoken Languages ▸ English / Japanese", setting `spokenLanguages`): `LanguageGate.language(of:)` gives each sentence `.english`, `.japanese` or nil.
+    - Hiragana or Katakana present: Japanese. If Latin letters outnumber the Japanese characters and the sentence passes the English rule, it is English.
+    - Kanji without kana (possibly Chinese): not read.
+    - English rule (unchanged): a sentence whose letters are less than 70 % Latin is not English. Short Latin text counts as English. Longer Latin text goes to `NLLanguageRecognizer`, and is rejected only when another language has at least 0.7 probability and English less than 0.15.
+    - A sentence with no language, or one whose language is turned off, stays in the transcript as a silent line. Read on drag ignores a selection with no sentence in a spoken language.
+    - The old `englishOnly` setting is migrated once: on → English only, off → English and Japanese. A new install speaks both.
 - **`SpeechNormalizer`** produces the *spoken* form. The *display* form is kept for the transcript. It handles:
   - citation markers; URLs are spoken as "link";
   - "St." read as Street after a capitalized word and as Saint before a name, plus e.g. and i.e.;
@@ -91,6 +97,8 @@ Chromium and Electron build their web accessibility tree only on request. LexiVo
   - A generation counter cancels stale work.
   - Prefetches 2 sentences ahead and keeps an LRU audio cache.
   - Supports single-sentence replay, pause and resume mid-sentence, previous, next, repeat, speed and voice.
+  - Picks the voice per sentence by its language: `voice` (English) or `japaneseVoice` (default `kokoro/jf_alpha`). The cache key includes the voice, so prefetch, replay and a voice change mid-response all work per sentence; a new Japanese voice applies from the next Japanese sentence.
+  - If the Japanese voice is missing from the server (`/engines` voices with `lang == "ja"`) or fails, that sentence becomes a silent line (`silenced`), reading goes on, and the user is told once. Japanese never falls back to the English Kokoro ONNX or macOS voices.
   - A 30 Hz word timer drives the word highlight from the engine's word timings: exact for Kokoro MLX, estimated for the others.
 
 ## TTS engines (server)
@@ -161,7 +169,8 @@ On launch, `ServerSetup` prepares `~/Library/Application Support/LexiVoice` befo
    - It copies the bundled server source to `server/`, keeping an existing `.venv`.
    - It runs `uv sync --frozen --no-dev`. uv's own config, Homebrew and system Pythons are ignored (`UV_NO_CONFIG`, `UV_PYTHON_PREFERENCE=only-managed`), and its Python and cache stay in `python/` and `uv-cache/`.
    - So an app update with a new lock file re-syncs, and an unchanged update does nothing.
-2. **Voices.** It runs when `.setup-models` is not the current model version. `scripts/prefetch_models.py` downloads the Kokoro MLX model and warms all 13 voices into `huggingface/`, and prints `PROGRESS i/n label` lines that the menu bar status shows.
+2. **Voices.** It runs when `.setup-models` is not the current model version (`kokoro-mlx-v2-ja` since the Japanese voice, so existing installs run it once more). `scripts/prefetch_models.py` downloads the Kokoro MLX model and warms the English and Japanese voices into `huggingface/`, and prints `PROGRESS i/n label` lines that the menu bar status shows.
+   - The Japanese narrator voices (Qwen3-TTS, about 3 GB) are not part of setup. Japanese Voice › Install… runs `prefetch_models.py --qwen-ja` with the same progress lines, then restarts the server so `/engines` lists `qwen3-ja`.
 3. The server starts with `HF_HOME` and `LEXIVOICE_MODELS` pointing into that folder, offline when possible.
 
 A failure leaves the stamps unwritten, so **Retry Setup** in the menu starts again where it stopped. uv and Hugging Face skip what they already downloaded. Output goes to `~/Library/Logs/LexiVoice/setup.log`.

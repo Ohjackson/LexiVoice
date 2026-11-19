@@ -28,7 +28,9 @@ The Swift suites cover:
   - skips the empty overlay web area;
   - detects growth above fixed text under the answer (for example a disclaimer).
 - Read on drag: gesture classification, blocked apps (password managers), repeat suppression.
-- English only: English, Korean, Japanese, French, Spanish, numbers only, Korean with English words; non-English sentences become silent lines.
+- Spoken languages: English, Korean, Japanese, Chinese (kanji only), French, Spanish, numbers only, Korean with English words, Japanese with English words; sentences in other languages become silent lines.
+- Japanese: sentence splitting without spaces, streaming hold-back, long sentences split at 、, morpheme word highlight (dakuten kept), vocabulary keys, `englishOnly` migration.
+- Two voices: each sentence uses its language's voice, a Japanese voice change applies from the next Japanese sentence, a missing or failing Japanese voice silences only Japanese sentences and is reported once, and Japanese never falls back to an English voice.
 
 ## TTS quality and speed (bench/bench.py, 12 test sentences)
 

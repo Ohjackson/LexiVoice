@@ -5,7 +5,7 @@
 LexiVoice is a free, local English-learning reader for macOS on Apple Silicon.
 
 - **Finds AI responses system-wide** through the Accessibility API: in Safari, in Chromium browsers and in Electron desktop apps.
-- **Reads them aloud** one sentence at a time with Kokoro-82M on MLX. **Only English is spoken**: sentences in other languages stay in the transcript but are silent.
+- **Reads them aloud** one sentence at a time with Kokoro-82M on MLX. **English and Japanese are spoken**, each sentence with a voice of its own language (English: the Voice menu, Japanese: `jf_alpha` by default). Sentences in other languages stay in the transcript but are silent. Either language can be turned off under Spoken Languages.
 - **Helps you study**: it highlights the current sentence and word, replays a sentence when you click it, and saves words with their context to a local SQLite vocabulary.
 
 Nothing leaves the machine after the one-time download on first launch.
@@ -50,7 +50,8 @@ The vocabulary is in that Application Support folder, so export it first if you 
 The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same points.
 
 - The menu bar icon is the on/off switch (⌃⌥A). When it is off, nothing is captured or read.
-- The menu bar menu also holds Speed, Voice, "Auto-read AI Responses", "Read Selected Text (drag)" and "English Only".
+- The menu bar menu also holds Speed, Voice (English), Japanese Voice, "Auto-read AI Responses", "Read Selected Text (drag)" and Spoken Languages (English / Japanese).
+- Japanese Voice › "Install Japanese Narrator Voices… (about 3 GB)" downloads two optional narrator voices (female and male, Qwen3-TTS). The item disappears once they are installed.
 - While on, select text with the mouse in any app (drag, double or triple click) and it is read from there.
 - New AI responses in windows you can see are read automatically.
 - Playback hotkeys, all ⌃⌥ + key:
@@ -90,7 +91,7 @@ The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same poin
   - Offline server: it runs in a no-network sandbox.
   - Chrome end to end: new responses are auto-read even when Chrome is visible but not in front; a second response and regenerate are handled; prompts, history and footer text are never read.
 - **Partial**
-  - Read on drag and the English-only rule while dragging: covered by unit tests, not yet tried by hand.
+  - Read on drag and the spoken-language rule while dragging: covered by unit tests, not yet tried by hand.
   - Claude desktop and ChatGPT/Codex desktop: the accessibility trees are readable, but live detection there has not been observed.
 - **Not verified**
   - Safari live run.

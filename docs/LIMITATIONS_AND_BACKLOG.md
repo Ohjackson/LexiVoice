@@ -29,7 +29,7 @@
 **Setup**
 - **Distribution.** The DMG app is signed with a development identity and not notarized. Gatekeeper blocks the first launch of a downloaded copy until the user allows it ("Open Anyway"). Accessibility permission must be granted once by the user and cannot be automated.
 - **First launch needs the internet** and downloads about 1 GB (Python, packages, model and voices). There is no offline installer.
-- **English only by language detection.** Short Latin-script text is assumed to be English, so a short French or Spanish phrase can still be spoken. Mixed sentences (Korean with a few English words) are silent as a whole.
+- **English and Japanese only, by script and language detection.** Short Latin-script text is assumed to be English, so a short French or Spanish phrase can still be spoken. Kanji-only text is not read, since it may be Chinese. A mixed sentence is read whole in one language (Korean with a few English words is silent; Japanese with English words uses the Japanese voice).
 - **Apple Silicon only.** The default engine needs MLX.
 
 ## Prioritized backlog (macOS-wide integration)
