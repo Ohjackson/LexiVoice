@@ -13,6 +13,7 @@ class Voice:
     accent: str  # "American", "British", ...
     gender: str  # "female" | "male" | "unknown"
     note: str = ""
+    lang: str = "en"  # "en" | "ja": the language this voice reads
 
 
 @dataclass
