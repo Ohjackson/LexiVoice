@@ -99,9 +99,10 @@ public final class VocabularyStore: @unchecked Sendable {
     // MARK: CRUD
 
     public static func normalizeKey(_ term: String) -> String {
-        term.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-            .lowercased()
-            .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: .init(identifier: "en_US"))
+        let t = term.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).lowercased()
+        // Diacritic folding would merge Japanese kana such as か/が, so Japanese keeps them.
+        let opts: String.CompareOptions = LanguageGate.hasCJK(t) ? [.widthInsensitive] : [.diacriticInsensitive, .widthInsensitive]
+        return t.folding(options: opts, locale: .init(identifier: "en_US"))
     }
 
     /// Saves a term. Saving the same term with the same context again bumps `times_saved` instead of duplicating.

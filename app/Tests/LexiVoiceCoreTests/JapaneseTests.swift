@@ -117,6 +117,19 @@ final class JapaneseWordTests: XCTestCase {
         let r = MainActor.assumeIsolated { PlaybackController.wordRanges(in: "東京かが好き。", words: words) }
         XCTAssertEqual(r.map { $0?.location }, [0, 3])
     }
+
+    func testVocabularyKeysForJapanese() throws {
+        XCTAssertNotEqual(VocabularyStore.normalizeKey("かき"), VocabularyStore.normalizeKey("がき"))
+        XCTAssertEqual(VocabularyStore.normalizeKey("「日本語」"), "日本語")
+        XCTAssertEqual(VocabularyStore.normalizeKey("Café"), "cafe")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lv-ja-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = try VocabularyStore(url: dir.appendingPathComponent("v.sqlite"))
+        let e = try store.save(term: "日本語", context: "これは日本語の文です。", source: .manual)
+        XCTAssertEqual(e.term, "日本語")
+        XCTAssertEqual(try store.all(search: "日本語").first?.context, "これは日本語の文です。")
+    }
 }
 
 // MARK: - Playback with two voices
