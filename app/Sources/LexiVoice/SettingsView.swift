@@ -15,7 +15,26 @@ struct SettingsView: View {
                 Toggle("LexiVoice on (menu bar switch, ⌃⌥A)", isOn: $settings.enabled)
                 Toggle("Automatically read new AI responses", isOn: $settings.autoPlay)
                 Toggle("Read text I select with the mouse (drag, double or triple click)", isOn: $settings.readOnDrag)
-                Toggle("Speak English only (other languages are shown but stay silent)", isOn: $settings.englishOnly)
+                LabeledContent("Spoken languages") {
+                    HStack {
+                        ForEach(SpeechLanguage.allCases, id: \.self) { lang in
+                            Toggle(lang.displayName, isOn: Binding(get: { settings.spokenLanguages.contains(lang) },
+                                                                    set: { _ in settings.toggle(lang) }))
+                        }
+                    }
+                }
+                .help("Each sentence is read with the voice of its language. Other languages are shown but stay silent.")
+                Picker("Japanese voice", selection: Binding(get: { settings.japaneseVoice.storageKey },
+                                                            set: { k in
+                                                                if let v = VoiceSelection(storageKey: k, language: .japanese) { model.setJapaneseVoice(v) }
+                                                            })) {
+                    ForEach(model.japaneseVoices, id: \.voice.id) { e, v in
+                        Text(v.name).tag("\(e.id)/\(v.id)")
+                    }
+                    if !model.japaneseVoices.contains(where: { "\($0.engine.id)/\($0.voice.id)" == settings.japaneseVoice.storageKey }) {
+                        Text(settings.japaneseVoice.voice + " (not available)").tag(settings.japaneseVoice.storageKey)
+                    }
+                }
                 Toggle("Show the player when auto-reading starts", isOn: $settings.showPanelOnAutoPlay)
                 Toggle("Clicking a sentence plays only that sentence", isOn: $settings.stopAfterReplay)
                 HStack {

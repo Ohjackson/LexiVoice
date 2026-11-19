@@ -11,11 +11,16 @@ final class AppSettings: ObservableObject {
     @Published var autoPlay: Bool { didSet { d.set(autoPlay, forKey: "autoPlay") } }
     /// Read the text the user selects with the mouse in any app.
     @Published var readOnDrag: Bool { didSet { d.set(readOnDrag, forKey: "readOnDrag") } }
-    /// Speak English sentences only; other languages are shown but stay silent.
-    @Published var englishOnly: Bool { didSet { d.set(englishOnly, forKey: "englishOnly") } }
+    /// Languages that are spoken; sentences in other languages are shown but stay silent.
+    @Published var spokenLanguages: Set<SpeechLanguage> {
+        didSet { d.set(SpeechLanguage.storageList(spokenLanguages), forKey: "spokenLanguages") }
+    }
     @Published var speed: Double { didSet { d.set(speed, forKey: "speed") } }
+    /// The English voice.
     @Published var engine: String { didSet { d.set(engine, forKey: "engine") } }
     @Published var voice: String { didSet { d.set(voice, forKey: "voice") } }
+    /// The Japanese voice.
+    @Published var japaneseVoice: VoiceSelection { didSet { d.set(japaneseVoice.storageKey, forKey: "japaneseVoice") } }
     @Published var stopAfterReplay: Bool { didSet { d.set(stopAfterReplay, forKey: "stopAfterReplay") } }
     @Published var codePolicy: SegmenterOptions.CodePolicy { didSet { d.set(codePolicy.rawValue, forKey: "codePolicy") } }
     @Published var tablePolicy: SegmenterOptions.TablePolicy { didSet { d.set(tablePolicy.rawValue, forKey: "tablePolicy") } }
@@ -28,18 +33,20 @@ final class AppSettings: ObservableObject {
 
     init() {
         d.register(defaults: [
-            "enabled": true, "readOnDrag": true, "englishOnly": true, "autoPlay": true, "speed": 1.0, "engine": "kokoro", "voice": "af_heart", "stopAfterReplay": true,
+            "enabled": true, "readOnDrag": true, "autoPlay": true, "speed": 1.0, "engine": "kokoro", "voice": "af_heart",
+            "japaneseVoice": VoiceSelection.defaultJapanese.storageKey, "stopAfterReplay": true,
             "codePolicy": SegmenterOptions.CodePolicy.placeholder.rawValue,
             "tablePolicy": SegmenterOptions.TablePolicy.readRows.rawValue,
             "announcePlaceholders": false, "showPanelOnAutoPlay": true, "offlineMode": true, "enableLocalTestProfile": false,
         ])
         enabled = d.bool(forKey: "enabled")
         readOnDrag = d.bool(forKey: "readOnDrag")
-        englishOnly = d.bool(forKey: "englishOnly")
+        spokenLanguages = Self.loadSpokenLanguages(d)
         autoPlay = d.bool(forKey: "autoPlay")
         speed = d.double(forKey: "speed")
         engine = d.string(forKey: "engine") ?? "kokoro"
         voice = d.string(forKey: "voice") ?? "af_heart"
+        japaneseVoice = VoiceSelection(storageKey: d.string(forKey: "japaneseVoice") ?? "", language: .japanese) ?? .defaultJapanese
         stopAfterReplay = d.bool(forKey: "stopAfterReplay")
         codePolicy = .init(rawValue: d.string(forKey: "codePolicy") ?? "") ?? .placeholder
         tablePolicy = .init(rawValue: d.string(forKey: "tablePolicy") ?? "") ?? .readRows
@@ -51,11 +58,30 @@ final class AppSettings: ObservableObject {
         enableLocalTestProfile = d.bool(forKey: "enableLocalTestProfile")
     }
 
+    /// Reads `spokenLanguages`, migrating the old `englishOnly` switch once:
+    /// on → English only; off ("all languages") → English and Japanese. New users get both.
+    static func loadSpokenLanguages(_ d: UserDefaults) -> Set<SpeechLanguage> {
+        let saved = d.stringArray(forKey: "spokenLanguages")
+        let legacy = d.object(forKey: "englishOnly") == nil ? nil : d.bool(forKey: "englishOnly")
+        let langs = SpeechLanguage.resolveSpoken(saved: saved, legacyEnglishOnly: legacy)
+        if saved == nil {
+            d.set(SpeechLanguage.storageList(langs), forKey: "spokenLanguages")
+            d.removeObject(forKey: "englishOnly")
+        }
+        return langs
+    }
+
+    var englishVoice: VoiceSelection { VoiceSelection(engine: engine, voice: voice) }
+
+    func toggle(_ lang: SpeechLanguage) {
+        if spokenLanguages.contains(lang) { spokenLanguages.remove(lang) } else { spokenLanguages.insert(lang) }
+    }
+
     var segmenterOptions: SegmenterOptions {
         var o = SegmenterOptions()
         o.code = codePolicy
         o.table = tablePolicy
-        o.englishOnly = englishOnly
+        o.spokenLanguages = spokenLanguages
         return o
     }
 

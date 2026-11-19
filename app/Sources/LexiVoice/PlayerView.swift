@@ -93,12 +93,20 @@ struct PlayerView: View {
 
     private var voiceMenu: some View {
         Menu {
-            ForEach(server.engines.filter { $0.id != "kokoro-onnx" }) { e in
+            ForEach(server.engines.filter { $0.id != "kokoro-onnx" && $0.voices.contains { $0.language != .japanese } }) { e in
                 Section(e.label + (e.status == "error" ? " — unavailable" : "")) {
-                    ForEach(e.voices) { v in
+                    ForEach(e.voices.filter { $0.language != .japanese }) { v in
                         Button("\(v.name) · \(v.accent) \(v.gender == "male" ? "♂" : v.gender == "female" ? "♀" : "")" + (isCurrent(e.id, v.id) ? "  ✓" : "")) {
                             model.setVoice(VoiceSelection(engine: e.id, voice: v.id))
                         }
+                    }
+                }
+            }
+            if !model.japaneseVoices.isEmpty {
+                Section("Japanese voice") {
+                    ForEach(model.japaneseVoices, id: \.voice.id) { e, v in
+                        let sel = VoiceSelection(engine: e.id, voice: v.id, language: .japanese)
+                        Button(v.name + (settings.japaneseVoice == sel ? "  ✓" : "")) { model.setJapaneseVoice(sel) }
                     }
                 }
             }

@@ -108,7 +108,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Auto-read AI Responses", on: st.autoPlay, enabled: st.enabled) { st.autoPlay.toggle() })
         menu.addItem(item("Read Selected Text (drag)", on: st.readOnDrag, enabled: st.enabled) { st.readOnDrag.toggle() })
-        menu.addItem(item("English Only", on: st.englishOnly, enabled: st.enabled) { st.englishOnly.toggle() })
+        let langItem = NSMenuItem(title: "Spoken Languages", action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        for lang in SpeechLanguage.allCases {
+            langMenu.addItem(item(lang.displayName, on: st.spokenLanguages.contains(lang)) { st.toggle(lang) })
+        }
+        langItem.submenu = langMenu
+        langItem.isEnabled = st.enabled
+        menu.addItem(langItem)
         menu.addItem(.separator())
         menu.addItem(item(p.state == .playing ? "Pause  ⌃⌥Space" : "Play  ⌃⌥Space") { p.togglePlayPause() })
         menu.addItem(item("Stop  ⌃⌥.") { p.stop() })
@@ -124,8 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let voiceItem = NSMenuItem(title: "Voice  " + currentVoiceName, action: nil, keyEquivalent: "")
         let voiceMenu = NSMenu()
         for e in model.server.engines where e.id != "kokoro-onnx" {
+            let english = e.voices.filter { $0.language != .japanese }
+            guard !english.isEmpty else { continue }
             voiceMenu.addItem(header(e.label + (e.status == "error" ? " — unavailable" : "")))
-            for v in e.voices {
+            for v in english {
                 let g = v.gender == "male" ? " ♂" : v.gender == "female" ? " ♀" : ""
                 voiceMenu.addItem(item("\(v.name) · \(v.accent)\(g)", on: st.engine == e.id && st.voice == v.id) { [weak self] in
                     self?.model.setVoice(VoiceSelection(engine: e.id, voice: v.id))
@@ -142,6 +151,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         voiceItem.submenu = voiceMenu
         menu.addItem(voiceItem)
+
+        let jaItem = NSMenuItem(title: "Japanese Voice  " + currentJapaneseVoiceName, action: nil, keyEquivalent: "")
+        let jaMenu = NSMenu()
+        let jaVoices = model.japaneseVoices
+        for (e, v) in jaVoices {
+            let g = v.gender == "male" ? " ♂" : v.gender == "female" ? " ♀" : ""
+            let sel = VoiceSelection(engine: e.id, voice: v.id, language: .japanese)
+            jaMenu.addItem(item("\(v.name)\(g)" + (e.status == "error" ? " — unavailable" : ""), on: st.japaneseVoice == sel) { [weak self] in
+                self?.model.setJapaneseVoice(sel)
+            })
+        }
+        if jaVoices.isEmpty {
+            jaMenu.addItem(header(model.server.engines.isEmpty ? "Speech engine is starting…" : "No Japanese voice installed"))
+        }
+        jaItem.submenu = jaMenu
+        menu.addItem(jaItem)
 
         menu.addItem(.separator())
         menu.addItem(item("Read Selection  ⌃⌥E") { [weak self] in self?.model.readSelectionFromAnywhere() })
@@ -162,6 +187,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let st = model.settings
         if st.engine == "system" { return model.systemVoices.first { $0.id == st.voice }?.name ?? "macOS" }
         return model.server.engines.first { $0.id == st.engine }?.voices.first { $0.id == st.voice }?.name ?? st.voice
+    }
+
+    var currentJapaneseVoiceName: String {
+        let j = model.settings.japaneseVoice
+        return model.japaneseVoices.first { $0.engine.id == j.engine && $0.voice.id == j.voice }?.voice.name ?? j.voice
     }
 
     func toggleEnabled() {
@@ -351,7 +381,9 @@ final class DebugLog {
         p.$state.removeDuplicates().sink { [weak self] s in self?.write("state \(s.rawValue)") }.store(in: &bag)
         p.$currentIndex.removeDuplicates().sink { [weak self, weak p] i in
             guard let i, let p, i < p.sentences.count else { return }
-            self?.write("sentence \(i): \(p.sentences[i].display)")
+            let s = p.sentences[i]
+            let v = s.spoken.isEmpty ? "silent" : (p.voice(for: s).map { "\(s.language?.rawValue ?? "-") \($0.storageKey)" } ?? "silent")
+            self?.write("sentence \(i) [\(v)]: \(s.display)")
         }.store(in: &bag)
         p.$sentences.map(\.count).removeDuplicates().sink { [weak self] c in self?.write("sentences count=\(c)") }.store(in: &bag)
         p.$source.sink { [weak self] s in if let s { self?.write("source \(s.app) | \(s.title) | \(s.url)") } }.store(in: &bag)

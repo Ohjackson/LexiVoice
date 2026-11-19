@@ -46,6 +46,8 @@ struct TranscriptView: NSViewRepresentable {
         var lastSentence: Int?
         var lastWord: Int?
         var wordRangeCache: (index: Int, ranges: [NSRange?])?
+        /// Sentences already drawn as silent because their voice was unavailable.
+        var renderedSilenced: Set<Int> = []
 
         init(_ p: TranscriptView) { parent = p }
 
@@ -76,11 +78,19 @@ struct TranscriptView: NSViewRepresentable {
                     }
                     storage.setAttributedString(a)
                     lastSentence = nil; lastWord = nil
+                    renderedSilenced = []
                 }
                 ranges = rs
                 renderedKeys = keys
                 renderedFont = parent.fontSize
                 wordRangeCache = nil
+            }
+            let silenced = parent.player.silenced
+            if silenced != renderedSilenced {
+                for i in silenced.subtracting(renderedSilenced) where i < ranges.count {
+                    storage.addAttribute(.foregroundColor, value: NSColor.tertiaryLabelColor, range: ranges[i])
+                }
+                renderedSilenced = silenced
             }
             highlight()
         }

@@ -39,7 +39,7 @@ struct GuideView: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Welcome to LexiVoice").font(.title2.bold())
-                Text("Hear English text read aloud, sentence by sentence, while you read AI answers. Everything runs on this Mac.")
+                Text("Hear English and Japanese text read aloud, sentence by sentence, each with a voice of its language, while you read AI answers. Everything runs on this Mac.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -100,7 +100,7 @@ struct GuideView: View {
         ("power.circle", "Turn it on or off",
          "Click the waveform icon in the menu bar, or press ⌃⌥A. While it is off, nothing is captured or read."),
         ("text.cursor", "Select text to hear it",
-         "Drag over English text in any app, or double- or triple-click. Reading starts from what you selected. Text in other languages stays silent."),
+         "Drag over English or Japanese text in any app, or double- or triple-click. Reading starts from what you selected. Text in other languages stays silent (choose languages under Spoken Languages in the menu)."),
         ("sparkles", "AI answers read themselves",
          "New answers in ChatGPT, Claude and browsers are read automatically while their window is visible. Turn this off with Auto-read AI Responses in the menu."),
         ("book.closed", "Study with the player",

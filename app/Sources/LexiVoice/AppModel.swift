@@ -47,6 +47,10 @@ final class AppModel: ObservableObject {
         settings.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.applySettings() }
         }.store(in: &bag)
+        // The Japanese voice list comes from the server; re-check availability when it changes.
+        server.$engines.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.applySettings() }
+        }.store(in: &bag)
         player.$autoPlay.dropFirst().sink { [weak self] v in
             guard let s = self?.settings, s.enabled, s.autoPlay != v else { return }
             s.autoPlay = v
@@ -64,7 +68,12 @@ final class AppModel: ObservableObject {
         }
         dragReader.onSelection = { [weak self] text, sel in
             guard let self else { return }
-            if self.settings.englishOnly, !LanguageGate.containsEnglish(text) { self.flash("Not English — not read"); return }
+            let langs = self.settings.spokenLanguages
+            if !LanguageGate.contains(text, anyOf: langs) {
+                let names = SpeechLanguage.allCases.filter(langs.contains).map(\.displayName).joined(separator: " or ")
+                self.flash(names.isEmpty ? "No spoken language is turned on — not read" : "Not \(names) — not read")
+                return
+            }
             self.player.loadText(text, source: sel.source, options: self.settings.segmenterOptions)
             if self.settings.showPanelOnAutoPlay { self.showPanel?() }
         }
@@ -88,8 +97,10 @@ final class AppModel: ObservableObject {
             if !settings.enabled { player.stop() }
         }
         if player.speed != settings.speed { player.speed = settings.speed }
-        let v = VoiceSelection(engine: settings.engine, voice: settings.voice)
+        let v = settings.englishVoice
         if player.voice != v { player.voice = v }
+        let ja = availableJapaneseVoice
+        if player.japaneseVoice != ja { player.japaneseVoice = ja }
         player.stopAfterReplay = settings.stopAfterReplay
         player.announcePlaceholders = settings.announcePlaceholders
         tracker.config.options = settings.segmenterOptions
@@ -168,6 +179,31 @@ final class AppModel: ObservableObject {
 
     func speakTerm(_ term: String) {
         player.loadText(term, source: TextSource(app: "Vocabulary"), options: settings.segmenterOptions)
+    }
+
+    /// Japanese voices the server offers (`lang == "ja"`), by engine.
+    var japaneseVoices: [(engine: EngineInfo, voice: VoiceInfo)] {
+        server.engines.filter { $0.id != "kokoro-onnx" }.flatMap { e in e.voices.filter { $0.language == .japanese }.map { (e, $0) } }
+    }
+
+    /// The chosen Japanese voice, or nil when the running server does not have it (those sentences stay silent).
+    /// While the server is still starting the list is unknown, so the choice is kept and errors decide.
+    var availableJapaneseVoice: VoiceSelection? {
+        let want = settings.japaneseVoice
+        guard server.status == .ready, !server.engines.isEmpty else { return want }
+        return japaneseVoices.contains { $0.engine.id == want.engine && $0.voice.id == want.voice } ? want : nil
+    }
+
+    func setJapaneseVoice(_ v: VoiceSelection) {
+        settings.japaneseVoice = v
+        if let c = server.client {
+            Task {
+                flash("Loading Japanese voice…")
+                _ = try? await c.synthesize("準備ができました。", voice: v, speed: 1)
+                await server.refreshEngines()
+                if let e = server.engines.first(where: { $0.id == v.engine }), e.status == "error" { flash("\(e.label) failed: \(e.error)") } else { flash("Japanese voice ready") }
+            }
+        }
     }
 
     func setVoice(_ v: VoiceSelection) {
