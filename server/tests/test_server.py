@@ -1,6 +1,7 @@
 """Server tests. Fast tests use a fake engine; `-m model` tests load real Kokoro."""
 import base64
 import json
+import re
 
 import numpy as np
 import pytest
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from lexivoice_server.app import create_app
 from lexivoice_server.engines import Synthesis, TTSEngine, Voice, estimate_word_timings
+from lexivoice_server.engines.base import estimate_ja_word_timings
 from lexivoice_server.manager import EngineManager
 
 TOKEN = "t0ken"
@@ -110,6 +112,55 @@ def test_estimate_word_timings_monotonic():
     w = estimate_word_timings("one two three", 3.0)
     assert len(w) == 3 and w[0].start > 0 and w[-1].end <= 3.0
     assert all(a.end <= b.start + 1e-6 for a, b in zip(w, w[1:]))
+
+
+def _no_punct(text):
+    """The text the word timings must add up to: no whitespace, no punctuation."""
+    return "".join(re.findall(r"\w+", text))
+
+
+def assert_word_rule(text, words, duration):
+    """Each word is a substring of the sentence, in order, and together they are the sentence
+    without whitespace and punctuation."""
+    pos = 0
+    for w in words:
+        i = text.find(w.text, pos)
+        assert i >= 0, w.text
+        pos = i + len(w.text)
+    assert "".join(w.text for w in words) == _no_punct(text)
+    assert all(0 <= w.start < w.end <= duration + 0.05 for w in words)
+    assert all(a.end <= b.start + 1e-6 for a, b in zip(words, words[1:]))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "その町には、古い図書館がひとつだけあった。",
+        "少年は毎週土曜日になると、窓際の席に座って、知らない国の物語を読みふけった。",
+        "「こんにちは」と彼は言った…。",
+        "AIの時代、2026年に東京へ行った！",
+        "ページをめくるたびに 外の世界の音は遠くなった",
+    ],
+)
+def test_estimate_ja_word_timings_follow_word_rule(text):
+    words = estimate_ja_word_timings(text, 4.0)
+    assert len(words) > 2
+    assert_word_rule(text, words, 4.0)
+    assert words[0].start > 0 and words[-1].end <= 4.0
+
+
+def test_estimate_ja_word_timings_splits_morphemes_and_weights_by_reading():
+    words = estimate_ja_word_timings("その町には、古い図書館がひとつだけあった。", 4.0)
+    assert [w.text for w in words][:4] == ["その", "町", "に", "は"]
+    long, short = words[0], words[2]  # その (2 morae) vs に (1 mora)
+    assert long.end - long.start > short.end - short.start
+    assert words[4].start - words[3].end > 0.05  # pause at 、
+
+
+def test_estimate_ja_word_timings_empty():
+    assert estimate_ja_word_timings("", 1.0) == []
+    assert estimate_ja_word_timings("。、！", 1.0) == []
+    assert estimate_ja_word_timings("こんにちは", 0) == []
 
 
 @pytest.mark.model
