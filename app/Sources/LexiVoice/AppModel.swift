@@ -206,6 +206,17 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func installJapaneseNarrator() {
+        Task {
+            do {
+                try await server.installJapaneseNarrator()
+                flash("Japanese narrator voices installed. Restarting the speech engine…")
+            } catch {
+                flash(error.localizedDescription)
+            }
+        }
+    }
+
     func setVoice(_ v: VoiceSelection) {
         settings.engine = v.engine
         settings.voice = v.voice

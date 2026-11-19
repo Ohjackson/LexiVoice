@@ -26,7 +26,9 @@ final class ServerSetup {
     static let pythonDir = support.appendingPathComponent("python")
     static let envStamp = support.appendingPathComponent(".setup-env")
     static let modelStamp = support.appendingPathComponent(".setup-models")
-    static let modelVersion = "kokoro-mlx-v1"
+    /// Bump when `prefetch_models.py` downloads something new, so existing installs fetch it once.
+    /// v2: Japanese voice (Kokoro jf_alpha) and its Japanese text tools.
+    static let modelVersion = "kokoro-mlx-v2-ja"
 
     static var logURL: URL { ServerProcess.logURL.deletingLastPathComponent().appendingPathComponent("setup.log") }
     static var bundledServer: URL? {
@@ -86,21 +88,40 @@ final class ServerSetup {
         }
         if (try? String(contentsOf: Self.modelStamp, encoding: .utf8)) != Self.modelVersion {
             onProgress("Downloading voices…", 0)
-            let python = root.appendingPathComponent(".venv/bin/python")
-            try await run(python, [root.appendingPathComponent("scripts/prefetch_models.py").path],
-                          env: Self.runtimeEnvironment(), cwd: root) { [weak self] line in
-                // "PROGRESS 3/13 Voice af_nicole"
-                let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-                guard parts.count >= 2, parts[0] == "PROGRESS" else { return }
-                let nums = parts[1].split(separator: "/").compactMap { Double($0) }
-                guard nums.count == 2, nums[1] > 0 else { return }
-                let label = parts.count > 2 ? parts[2] : ""
-                self?.onProgress("Downloading voices (\(Int(nums[0]))/\(Int(nums[1]))) \(label)", nums[0] / nums[1])
-            }
+            try await prefetch(root: root, args: [], title: "Downloading voices")
             try Self.modelVersion.write(to: Self.modelStamp, atomically: true, encoding: .utf8)
         }
         onProgress("Setup complete", 1)
         return root
+    }
+
+    /// Optional download of the Japanese narrator voices (Qwen3-TTS, about 3 GB). Not part of the first setup.
+    func installJapaneseNarrator(devRoot: URL?) async throws {
+        let root = devRoot ?? Self.serverDir
+        guard FileManager.default.isExecutableFile(atPath: root.appendingPathComponent(".venv/bin/python").path) else {
+            throw Failure(message: "The speech server is not set up yet.")
+        }
+        onProgress("Downloading Japanese narrator voices…", 0)
+        try await prefetch(root: root, args: ["--qwen-ja"], title: "Downloading Japanese narrator voices")
+        onProgress("Japanese narrator voices installed", 1)
+    }
+
+    /// Runs `scripts/prefetch_models.py`, turning its "PROGRESS 3/13 Voice af_nicole" lines into progress.
+    private func prefetch(root: URL, args: [String], title: String) async throws {
+        let python = root.appendingPathComponent(".venv/bin/python")
+        try await run(python, [root.appendingPathComponent("scripts/prefetch_models.py").path] + args,
+                      env: Self.runtimeEnvironment(), cwd: root) { [weak self] line in
+            guard let p = Self.parseProgress(line) else { return }
+            self?.onProgress("\(title) (\(p.done)/\(p.total)) \(p.label)", Double(p.done) / Double(p.total))
+        }
+    }
+
+    static func parseProgress(_ line: String) -> (done: Int, total: Int, label: String)? {
+        let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
+        guard parts.count >= 2, parts[0] == "PROGRESS" else { return nil }
+        let nums = parts[1].split(separator: "/").compactMap { Int($0) }
+        guard nums.count == 2, nums[1] > 0 else { return nil }
+        return (nums[0], nums[1], parts.count > 2 ? parts[2] : "")
     }
 
     /// Changes whenever any bundled server file (code or lock file) or the app version changes,

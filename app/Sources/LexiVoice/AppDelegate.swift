@@ -165,6 +165,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if jaVoices.isEmpty {
             jaMenu.addItem(header(model.server.engines.isEmpty ? "Speech engine is starting…" : "No Japanese voice installed"))
         }
+        if let t = model.server.narratorInstallText {
+            jaMenu.addItem(.separator())
+            jaMenu.addItem(header(t))
+        } else if model.server.status == .ready, !model.server.japaneseNarratorInstalled {
+            jaMenu.addItem(.separator())
+            jaMenu.addItem(item("Install Japanese Narrator Voices… (about 3 GB)") { [weak self] in self?.confirmInstallJapaneseNarrator() })
+        }
         jaItem.submenu = jaMenu
         menu.addItem(jaItem)
 
@@ -192,6 +199,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var currentJapaneseVoiceName: String {
         let j = model.settings.japaneseVoice
         return model.japaneseVoices.first { $0.engine.id == j.engine && $0.voice.id == j.voice }?.voice.name ?? j.voice
+    }
+
+    func confirmInstallJapaneseNarrator() {
+        let a = NSAlert()
+        a.messageText = "Install Japanese narrator voices?"
+        a.informativeText = "Downloads two Japanese narrator voices (female and male, Qwen3-TTS), about 3 GB. "
+            + "It needs the internet once and runs in the background; reading continues meanwhile. "
+            + "The speech engine restarts when it is done."
+        a.addButton(withTitle: "Install")
+        a.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        if a.runModal() == .alertFirstButtonReturn { model.installJapaneseNarrator() }
     }
 
     func toggleEnabled() {

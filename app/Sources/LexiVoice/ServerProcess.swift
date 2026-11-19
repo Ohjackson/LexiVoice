@@ -23,6 +23,28 @@ final class ServerProcess: ObservableObject {
     private let setup = ServerSetup()
     private var settingUp = false
 
+    /// Progress of the optional Japanese narrator download (nil when not running).
+    @Published private(set) var narratorInstall: (message: String, fraction: Double?)?
+    /// Engine id of the optional Japanese narrator voices; listed by the server only once installed.
+    static let japaneseNarratorEngine = "qwen3-ja"
+    var japaneseNarratorInstalled: Bool { engines.contains { $0.id == Self.japaneseNarratorEngine } }
+
+    /// Downloads the Japanese narrator voices, then restarts the server so it lists them.
+    func installJapaneseNarrator() async throws {
+        guard narratorInstall == nil else { return }
+        let installer = ServerSetup()
+        installer.onProgress = { [weak self] msg, frac in self?.narratorInstall = (msg, frac) }
+        narratorInstall = ("Downloading Japanese narrator voices…", 0)
+        defer { narratorInstall = nil }
+        try await installer.installJapaneseNarrator(devRoot: Self.devRoot)
+        restart()
+    }
+
+    var narratorInstallText: String? {
+        guard let n = narratorInstall else { return nil }
+        return n.fraction.map { String(format: "%@ — %d%%", n.message, Int($0 * 100)) } ?? n.message
+    }
+
     /// A repository checkout to run from (development builds only). Installed apps use the bundled server.
     static var devRoot: URL? {
         if let env = ProcessInfo.processInfo.environment["LEXIVOICE_SERVER_ROOT"] { return URL(fileURLWithPath: env) }

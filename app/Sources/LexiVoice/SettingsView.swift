@@ -97,6 +97,13 @@ struct SettingsView: View {
                             .help(e.license)
                     }
                     Toggle("Offline mode (never download models at runtime)", isOn: $settings.offlineMode)
+                    if let t = server.narratorInstallText {
+                        LabeledContent("Japanese narrator voices", value: t)
+                    } else if server.status == .ready, !server.japaneseNarratorInstalled {
+                        LabeledContent("Japanese narrator voices") {
+                            Button("Install… (about 3 GB)") { model.installJapaneseNarrator() }
+                        }
+                    }
                     HStack {
                         Button("Restart engine") { server.offline = settings.offlineMode; server.restart() }
                         Button("Open server log") { NSWorkspace.shared.open(ServerProcess.logURL) }
