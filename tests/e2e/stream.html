@@ -15,15 +15,20 @@ const answers = [
   ["Here is a short explanation.", "Photosynthesis converts light energy into chemical energy.", "Plants store that energy in glucose, which is about 3.5 times more useful than you might think.", "Dr. Smith lives on Elm St., near the old library."],
   ["This answer was regenerated.", "It replaces the previous one completely."],
   ["A second new response appears.", "It should interrupt nothing that is finished, and read from the start."],
+  // Mixed English / Japanese: English sentences use the English voice, Japanese ones the Japanese voice.
+  ["Here is the Japanese for good morning.", "おはようございます。", "It is used until about ten in the morning.", "今日はいい天気ですね。", "이 문장은 한국어라서 읽지 않습니다.", "That is all for today."],
 ];
 let n = 0, timer = null;
 function stream(el, sentences, done) {
-  const words = sentences.join(" ").split(" ");
+  // Japanese has no spaces: stream it a few characters at a time, like a real chat.
+  const words = sentences.join(" ").split(" ").flatMap(w => /[\u3040-\u30ff\u4e00-\u9fff]/.test(w) && w.length > 3 ? w.match(/.{1,3}/gu) : [w]);
   const p = document.createElement("p"); el.appendChild(p);
   let i = 0; clearInterval(timer);
   timer = setInterval(() => {
     if (i >= words.length) { clearInterval(timer); done && done(); return; }
-    p.textContent += (i ? " " : "") + words[i++];
+    const w = words[i];
+    const glue = i && !(/^[\u3040-\u30ff\u4e00-\u9fff。、！？]/.test(w) && /[\u3040-\u30ff\u4e00-\u9fff、]$/.test(p.textContent));
+    p.textContent += (glue ? " " : "") + w; i++;
   }, 70);
 }
 function newResponse(idx) {
@@ -42,6 +47,7 @@ document.getElementById("regen").onclick = () => {
 };
 const q = new URLSearchParams(location.search);
 if (q.get("auto")) setTimeout(() => newResponse(0), 2500);
+if (q.get("ja")) setTimeout(() => newResponse(3), +q.get("ja") || 2500);
 if (q.get("regen")) setTimeout(() => document.getElementById("regen").click(), +q.get("regen"));
 if (q.get("second")) setTimeout(() => newResponse(2), +q.get("second"));
 </script></body></html>
