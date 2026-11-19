@@ -27,9 +27,13 @@ public struct Sentence: Identifiable, Equatable, Sendable {
     public let blockKind: BlockKind
     /// Index of the source block; the transcript starts a new paragraph when it changes.
     public let blockIndex: Int
+    /// Language the sentence is spoken in (picks the voice). Nil when it is not a spoken language.
+    public let language: SpeechLanguage?
 
-    public init(id: Int, display: String, spoken: String, isPlaceholder: Bool = false, blockKind: BlockKind = .paragraph, blockIndex: Int = 0) {
+    public init(id: Int, display: String, spoken: String, isPlaceholder: Bool = false, blockKind: BlockKind = .paragraph, blockIndex: Int = 0,
+                language: SpeechLanguage? = .english) {
         self.id = id
+        self.language = language
         self.blockIndex = blockIndex
         self.display = display
         self.spoken = spoken

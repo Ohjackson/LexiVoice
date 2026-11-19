@@ -4,8 +4,8 @@ public struct SegmenterOptions: Equatable, Sendable {
     public enum CodePolicy: String, Codable, Sendable, CaseIterable { case placeholder, skip, read }
     public enum TablePolicy: String, Codable, Sendable, CaseIterable { case readRows, placeholder }
     public var code: CodePolicy = .placeholder
-    /// Only English sentences are spoken; others are shown but silent.
-    public var englishOnly = true
+    /// Languages that are spoken; sentences in other languages are shown but silent.
+    public var spokenLanguages: Set<SpeechLanguage> = [.english]
     public var table: TablePolicy = .readRows
     /// Sentences longer than this are split at clause boundaries to keep TTS latency low.
     public var maxChars: Int = 280
@@ -26,6 +26,9 @@ public enum SentenceSegmenter {
     /// Abbreviations that are usually followed by a capitalised name, never ending a sentence.
     static let titleAbbreviations: Set<String> = ["mr", "mrs", "ms", "dr", "prof", "st", "mt", "gen", "gov", "rev", "sr", "jr"]
 
+    /// Closing quotes and brackets that stay with the sentence they end.
+    static let closers: Set<Character> = ["\"", "'", "”", "’", ")", "]", "»", "」", "』", "）", "】", "〕", "〉", "》"]
+
     /// Splits text into sentences. Returns (sentences, lastIsTerminated).
     public static func split(_ text: String) -> (sentences: [String], lastTerminated: Bool) {
         let chars = Array(text)
@@ -45,11 +48,19 @@ public enum SentenceSegmenter {
             if c == "\n" {
                 emit(i + 1); i += 1; continue
             }
-            if c == "." || c == "!" || c == "?" || c == "…" || c == "。" {
+            if c == "。" || c == "！" || c == "？" {
+                // Japanese sentence end: no space follows it, and it never sits inside a number or abbreviation.
+                var j = i + 1
+                while j < n, "。！？!?…".contains(chars[j]) { j += 1 }
+                while j < n, Self.closers.contains(chars[j]) { j += 1 }
+                if j >= n { emit(j); return (out, true) }
+                emit(j); i = j; continue
+            }
+            if c == "." || c == "!" || c == "?" || c == "…" {
                 // absorb runs like "?!" "..." and closing quotes/brackets
                 var j = i + 1
                 while j < n, ".!?…".contains(chars[j]) { j += 1 }
-                while j < n, "\"'”’)]»".contains(chars[j]) { j += 1 }
+                while j < n, Self.closers.contains(chars[j]) { j += 1 }
                 if j >= n {
                     // terminal punctuation at end of available text
                     if c == "." && isNonTerminalDot(chars, i) { i = j; continue }
@@ -104,11 +115,17 @@ public enum SentenceSegmenter {
         return false
     }
 
-    /// Breaks overly long sentences at "; " / ": " / ", " nearest the middle.
+    /// Breaks overly long sentences at "; " / ": " / ", " (or Japanese "、") nearest the middle.
     static func limitLength(_ s: String, maxChars: Int) -> [String] {
         guard s.count > maxChars else { return [s] }
         let chars = Array(s)
         let target = chars.count / 2
+        // Japanese clause marks need no following space; cut right after them.
+        let japanese = chars.indices.filter { "、，；：".contains(chars[$0]) && $0 + 1 < chars.count }
+        if let b = japanese.min(by: { abs($0 - target) < abs($1 - target) }), b >= 8, chars.count - b > 8 {
+            return limitLength(String(chars[...b]), maxChars: maxChars)
+                + limitLength(String(chars[(b + 1)...]).trimmingCharacters(in: .whitespaces), maxChars: maxChars)
+        }
         var best: Int? = nil
         for (idx, ch) in chars.enumerated() where (ch == ";" || ch == ":" || ch == ",") && idx + 1 < chars.count && chars[idx + 1] == " " {
             if best == nil || abs(idx - target) < abs(best! - target) { best = idx }
@@ -132,14 +149,27 @@ public enum SentenceSegmenter {
 
         var bi = 0
         func add(_ display: String, spoken: String? = nil, placeholder: Bool = false, kind: BlockKind) {
-            if !placeholder, kind != .code, options.englishOnly, !LanguageGate.isEnglish(display) {
+            if placeholder {
+                result.append(Sentence(id: result.count, display: display, spoken: spoken ?? "", isPlaceholder: true,
+                                       blockKind: kind, blockIndex: bi, language: .english))
+                return
+            }
+            // Code lines are read with the English voice.
+            let lang = kind == .code ? .english : LanguageGate.language(of: display)
+            guard let lang, options.spokenLanguages.contains(lang) else {
                 result.append(Sentence(id: result.count, display: display, spoken: "", isPlaceholder: true,
-                                       blockKind: kind, blockIndex: bi))
+                                       blockKind: kind, blockIndex: bi, language: nil))
                 return
             }
             result.append(Sentence(id: result.count, display: display,
                                    spoken: spoken ?? SpeechNormalizer.speakable(display),
-                                   isPlaceholder: placeholder, blockKind: kind, blockIndex: bi))
+                                   isPlaceholder: false, blockKind: kind, blockIndex: bi, language: lang))
+        }
+
+        /// Japanese packs far more speech into each character, so its pieces are shorter.
+        func limit(_ p: String) -> [String] {
+            let max = LanguageGate.language(of: p) == .japanese ? options.maxChars / 3 : options.maxChars
+            return limitLength(p, maxChars: max)
         }
 
         for (blockIdx, block) in blocks.enumerated() {
@@ -182,7 +212,7 @@ public enum SentenceSegmenter {
                         pending = p
                         continue
                     }
-                    for piece in limitLength(p, maxChars: options.maxChars) {
+                    for piece in limit(p) {
                         add(piece, kind: block.kind)
                     }
                 }

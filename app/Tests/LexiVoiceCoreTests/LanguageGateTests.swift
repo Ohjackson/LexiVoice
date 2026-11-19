@@ -22,8 +22,9 @@ final class LanguageGateTests: XCTestCase {
         XCTAssertFalse(s[0].isPlaceholder); XCTAssertFalse(s[0].spoken.isEmpty)
         XCTAssertTrue(s[1].isPlaceholder); XCTAssertEqual(s[1].spoken, ""); XCTAssertEqual(s[1].display, "이 문장은 한국어입니다.")
         XCTAssertFalse(s[2].isPlaceholder)
-        var o = SegmenterOptions(); o.englishOnly = false
-        XCTAssertFalse(SentenceSegmenter.segment(blocks, isFinal: true, options: o).sentences[1].isPlaceholder)
+        // Korean is not a spoken language, even with every spoken language on.
+        var o = SegmenterOptions(); o.spokenLanguages = Set(SpeechLanguage.allCases)
+        XCTAssertTrue(SentenceSegmenter.segment(blocks, isFinal: true, options: o).sentences[1].isPlaceholder)
     }
 
     func testContainsEnglish() {
