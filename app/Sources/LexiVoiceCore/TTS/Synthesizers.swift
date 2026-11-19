@@ -23,9 +23,28 @@ public struct SynthesizedAudio: Sendable {
 public struct VoiceSelection: Codable, Hashable, Sendable {
     public var engine: String
     public var voice: String
-    public init(engine: String, voice: String) { self.engine = engine; self.voice = voice }
+    /// Language the voice speaks. Non-English voices never fall back to an English voice.
+    public var language: SpeechLanguage
+    public init(engine: String, voice: String, language: SpeechLanguage = .english) {
+        self.engine = engine; self.voice = voice; self.language = language
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        engine = try c.decode(String.self, forKey: .engine)
+        voice = try c.decode(String.self, forKey: .voice)
+        language = try c.decodeIfPresent(SpeechLanguage.self, forKey: .language) ?? .english
+    }
     public static let `default` = VoiceSelection(engine: "kokoro", voice: "af_heart")
+    public static let defaultJapanese = VoiceSelection(engine: "kokoro", voice: "jf_alpha", language: .japanese)
     public static let system = VoiceSelection(engine: "system", voice: "en-US")
+
+    /// "engine/voice", the form stored in settings.
+    public var storageKey: String { "\(engine)/\(voice)" }
+    public init?(storageKey: String, language: SpeechLanguage) {
+        let parts = storageKey.split(separator: "/", maxSplits: 1).map(String.init)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
+        self.init(engine: parts[0], voice: parts[1], language: language)
+    }
 }
 
 public struct VoiceInfo: Codable, Hashable, Sendable, Identifiable {
@@ -34,6 +53,22 @@ public struct VoiceInfo: Codable, Hashable, Sendable, Identifiable {
     public var accent: String
     public var gender: String
     public var note: String
+    /// Language code from the server ("en", "ja"). Older servers send none: English.
+    public var lang: String
+
+    public init(id: String, name: String, accent: String, gender: String, note: String, lang: String = "en") {
+        self.id = id; self.name = name; self.accent = accent; self.gender = gender; self.note = note; self.lang = lang
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? ""
+        gender = try c.decodeIfPresent(String.self, forKey: .gender) ?? ""
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+        lang = try c.decodeIfPresent(String.self, forKey: .lang) ?? "en"
+    }
+    public var language: SpeechLanguage? { SpeechLanguage(rawValue: lang) }
 }
 
 public struct EngineInfo: Codable, Hashable, Sendable, Identifiable {
@@ -231,6 +266,11 @@ public final class FallbackSynthesizer: SpeechSynthesizing, @unchecked Sendable 
 
     public func synthesize(_ text: String, voice: VoiceSelection, speed: Double) async throws -> SynthesizedAudio {
         if voice.engine == "system" { return try await system.synthesize(text, voice: voice, speed: speed) }
+        if voice.language != .english {
+            // The fallbacks are English voices: never read another language with them.
+            guard let server else { throw SynthesisError.serverUnavailable("Local TTS server not running") }
+            return try await server.synthesize(text, voice: voice, speed: speed)
+        }
         if let server {
             do {
                 return try await server.synthesize(text, voice: voice, speed: speed)

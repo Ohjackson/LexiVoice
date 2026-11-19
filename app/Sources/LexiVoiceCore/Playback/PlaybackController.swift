@@ -27,7 +27,14 @@ public final class PlaybackController: ObservableObject {
     @Published public var lastMessage: String?
     @Published public var autoPlay = true
     @Published public var speed: Double = 1.0
+    /// Voice for English sentences (and code lines / placeholder cues).
     @Published public var voice: VoiceSelection = .default
+    /// Voice for Japanese sentences. Nil when no Japanese voice is available: those sentences stay silent.
+    @Published public var japaneseVoice: VoiceSelection? = .defaultJapanese {
+        didSet { if oldValue != japaneseVoice { japaneseNoticeShown = false } }
+    }
+    /// Sentences left silent because their voice is missing or failed (indices into `sentences`).
+    @Published public private(set) var silenced: Set<Int> = []
     /// When true, clicking a sentence plays only that sentence; otherwise playback continues.
     @Published public var stopAfterReplay = true
     /// Read placeholder sentences ("[code block]") aloud as a short cue.
@@ -44,6 +51,7 @@ public final class PlaybackController: ObservableObject {
     /// Paused in the middle of a sentence (resume continues the audio) vs. after it ended.
     private var pausedMidSentence = false
     private var wordTimer: Timer?
+    private var japaneseNoticeShown = false
 
     private struct Key: Hashable { let text: String; let voice: VoiceSelection; let speed: Double }
     private var cache: [Key: SynthesizedAudio] = [:]
@@ -96,6 +104,7 @@ public final class PlaybackController: ObservableObject {
             if latest?.id == id { latest!.sentences = sents }
             guard id == responseID else { return }
             sentences = sents
+            silenced = silenced.filter { $0 < from }
             if let i = currentIndex, i >= from, state == .playing || state == .loading || state == .waiting {
                 // The sentence being read changed (regenerate / edit): restart from the first changed one.
                 start(min(from, max(0, sents.count - 1)), keepWaitingIfEmpty: true)
@@ -141,6 +150,7 @@ public final class PlaybackController: ObservableObject {
         currentIndex = nil
         currentWordIndex = nil
         currentWords = []
+        silenced = []
         state = .idle
     }
 
@@ -225,6 +235,14 @@ public final class PlaybackController: ObservableObject {
         start(c)
     }
 
+    /// The voice a sentence is read with: by its language. Nil = no voice for it (stays silent).
+    public func voice(for s: Sentence) -> VoiceSelection? {
+        switch s.language {
+        case .japanese: return japaneseVoice
+        case .english, nil: return voice
+        }
+    }
+
     /// Clears cached audio (e.g. after the voice or speed changes the server output).
     public func invalidateAudioCache() {
         cache.removeAll(); cacheOrder.removeAll()
@@ -263,14 +281,15 @@ public final class PlaybackController: ObservableObject {
         let text = announce ? (s.blockKind == .code ? "Code block." : "Table.") : s.spoken
         if text.isEmpty {
             // Placeholder / unpronounceable: skip without a gap.
-            if singleMode { finishedCurrent = true; state = .paused; return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.generation == gen else { return }
-                self.start(index + 1, keepWaitingIfEmpty: true)
-            }
+            skip(index, gen: gen)
             return
         }
-        let key = Key(text: text, voice: voice, speed: speed)
+        guard let v = announce ? voice : voice(for: s) else {
+            silence(index, reason: "no Japanese voice is installed")
+            skip(index, gen: gen)
+            return
+        }
+        let key = Key(text: text, voice: v, speed: speed)
         if let audio = cache[key] {
             begin(audio, gen: gen)
         } else {
@@ -284,12 +303,35 @@ public final class PlaybackController: ObservableObject {
                 } catch {
                     guard let self, self.generation == gen else { return }
                     if case SynthesisError.cancelled = error { return }
+                    if v.language != .english {
+                        // A missing or broken Japanese voice must not stop the English reading.
+                        self.silence(index, reason: error.localizedDescription)
+                        self.skip(index, gen: gen)
+                        return
+                    }
                     self.lastMessage = error.localizedDescription
                     self.state = .paused
                 }
             }
         }
         prefetch(after: index)
+    }
+
+    /// Moves on from a sentence that is not read (or stops there in single-sentence mode).
+    private func skip(_ index: Int, gen: Int) {
+        if singleMode { finishedCurrent = true; state = .paused; return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.generation == gen else { return }
+            self.start(index + 1, keepWaitingIfEmpty: true)
+        }
+    }
+
+    /// Marks a sentence silent and tells the user once (until the Japanese voice changes).
+    private func silence(_ index: Int, reason: String) {
+        silenced.insert(index)
+        guard !japaneseNoticeShown else { return }
+        japaneseNoticeShown = true
+        lastMessage = "Japanese voice unavailable (\(reason)). Japanese sentences stay silent."
     }
 
     private func audioTask(for key: Key) -> Task<SynthesizedAudio, Error> {
@@ -318,8 +360,8 @@ public final class PlaybackController: ObservableObject {
         var i = base + 1
         while n < prefetchAhead, i < sentences.count {
             let t = sentences[i].spoken
-            if !t.isEmpty {
-                let key = Key(text: t, voice: voice, speed: speed)
+            if !t.isEmpty, let v = voice(for: sentences[i]) {
+                let key = Key(text: t, voice: v, speed: speed)
                 if cache[key] == nil { _ = audioTask(for: key) }
                 n += 1
             }
@@ -402,9 +444,11 @@ public final class PlaybackController: ObservableObject {
         let ns = display as NSString
         var cursor = 0
         return words.map { w in
-            let token = w.text.trimmingCharacters(in: .punctuationCharacters)
+            let token = w.text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
             guard !token.isEmpty, cursor < ns.length else { return nil }
-            let r = ns.range(of: token, options: [.caseInsensitive, .diacriticInsensitive], range: NSRange(location: cursor, length: ns.length - cursor))
+            // Diacritic folding would merge kana like は/ば, so Japanese tokens match exactly (width aside).
+            let opts: NSString.CompareOptions = LanguageGate.hasCJK(token) ? [.widthInsensitive] : [.caseInsensitive, .diacriticInsensitive]
+            let r = ns.range(of: token, options: opts, range: NSRange(location: cursor, length: ns.length - cursor))
             guard r.location != NSNotFound, r.location - cursor < 40 else { return nil }
             cursor = r.location + r.length
             return r
