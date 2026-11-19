@@ -3,6 +3,7 @@
     python scripts/prefetch_models.py            # Kokoro on MLX (default engine, English and Japanese voices)
     python scripts/prefetch_models.py --onnx     # + Kokoro ONNX CPU fallback (needs the "onnx" extra)
     python scripts/prefetch_models.py --qwen     # + Qwen3-TTS 0.6B (~1.2 GB)
+    python scripts/prefetch_models.py --qwen-ja  # + Qwen3-TTS Japanese narrator, 1.7B (~3.1 GB)
     python scripts/prefetch_models.py --all      # everything, including Pocket TTS ("pocket" extra)
 
 Progress lines start with "PROGRESS <done>/<total> <label>" for the app's setup screen.
@@ -57,6 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--onnx", action="store_true")
     ap.add_argument("--qwen", action="store_true")
+    ap.add_argument("--qwen-ja", action="store_true")
     ap.add_argument("--all", action="store_true")
     a = ap.parse_args()
     from lexivoice_server.engines import KokoroMLX, KokoroONNX, PocketTTS, Qwen3TTS
@@ -68,6 +70,8 @@ def main():
         steps += [("Kokoro ONNX fallback", lambda: (fetch_onnx(), warm(KokoroONNX, ["af_heart"])))]
     if a.qwen or a.all:
         steps += [("Qwen3-TTS 0.6B", lambda: warm(Qwen3TTS, ["ryan"]))]
+    if a.qwen_ja or a.all:
+        steps += qwen_ja_steps()
     if a.all:
         steps += [("Pocket TTS", lambda: warm(PocketTTS, [v.id for v in PocketTTS.voices]))]
     for i, (label, fn) in enumerate(steps):
@@ -90,6 +94,23 @@ def warm_voice(v):
         _mlx = KokoroMLX()
         _mlx.load()
     _mlx.synthesize("準備ができました。" if v.startswith("j") else "Ready.", v, 1.0)
+
+
+def qwen_ja_steps():
+    """Japanese narrator (optional, large): download the model, then load it. Loading reads one
+    Japanese sentence with each voice, so the first request in the app does not wait for compilation."""
+    from lexivoice_server.engines.qwen3_ja import Qwen3Japanese
+
+    def download():
+        from huggingface_hub import snapshot_download
+
+        snapshot_download(Qwen3Japanese.repo)
+        print("ok      Qwen3Japanese download")
+
+    return [
+        ("Qwen3-TTS Japanese narrator model (3.1 GB)", download),
+        ("Japanese narrator voices", lambda: warm(Qwen3Japanese, [])),
+    ]
 
 
 if __name__ == "__main__":
