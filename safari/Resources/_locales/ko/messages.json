@@ -1,0 +1,17 @@
+{
+  "extension_name": {
+    "message": "LexiVoice"
+  },
+  "extension_description": {
+    "message": "선택한 단어를 우클릭해 Pickle에 저장하고, LexiVoice로 듣고, 사전 뜻을 봅니다."
+  },
+  "menu_save": {
+    "message": "Pickle에 “%s” 저장"
+  },
+  "menu_speak": {
+    "message": "LexiVoice로 “%s” 듣기"
+  },
+  "menu_define": {
+    "message": "“%s” 사전 보기"
+  }
+}

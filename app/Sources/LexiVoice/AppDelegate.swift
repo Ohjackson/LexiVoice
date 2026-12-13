@@ -60,6 +60,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.server.stop()
     }
 
+    /// `lexivoice://speak?text=allocate`: the Safari extension's "Listen with LexiVoice" menu item.
+    /// It reads the text even when capture is switched off, since the user asked for it.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard url.scheme == "lexivoice", url.host() == "speak",
+                  let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                      .queryItems?.first(where: { $0.name == "text" })?.value?
+                      .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { continue }
+            model.speakTerm(String(text.prefix(2000)))
+        }
+    }
+
     // MARK: status item
 
     func setupStatusItem() {

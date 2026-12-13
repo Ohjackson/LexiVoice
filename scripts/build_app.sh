@@ -26,6 +26,36 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/LexiVoice"
 cp "$ROOT/assets/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
+# Safari extension (right-click: save to Pickle, listen, dictionary). Safari finds it inside the app.
+APPEX="$APP/Contents/PlugIns/LexiVoiceSafari.appex"
+mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources/images"
+swiftc -O -parse-as-library -module-name LexiVoiceSafari -target arm64-apple-macos15.0 \
+  -Xlinker -e -Xlinker _NSExtensionMain \
+  "$ROOT/safari/Handler/"*.swift -o "$APPEX/Contents/MacOS/LexiVoiceSafari"
+rsync -a "$ROOT/safari/Resources/" "$APPEX/Contents/Resources/"
+for size in 48 96 128; do
+  sips -z $size $size "$ROOT/assets/icon.png" --out "$APPEX/Contents/Resources/images/icon-$size.png" >/dev/null
+done
+cat > "$APPEX/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>app.lexivoice.LexiVoice.Safari</string>
+  <key>CFBundleName</key><string>LexiVoiceSafari</string>
+  <key>CFBundleDisplayName</key><string>LexiVoice</string>
+  <key>CFBundleExecutable</key><string>LexiVoiceSafari</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSExtension</key><dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.Safari.web-extension</string>
+    <key>NSExtensionPrincipalClass</key><string>LexiVoiceSafari.SafariWebExtensionHandler</string>
+  </dict>
+</dict></plist>
+PLIST
+
 DEV_KEY=""
 if [[ $DEV == 1 ]]; then
   DEV_KEY="<key>LexiVoiceServerRoot</key><string>$ROOT/server</string>"
@@ -54,6 +84,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>LexiVoice does not control other apps.</string>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>app.lexivoice.LexiVoice.speak</string>
+    <key>CFBundleURLSchemes</key><array><string>lexivoice</string></array>
+  </dict></array>
   $DEV_KEY
 </dict></plist>
 PLIST
@@ -62,10 +96,12 @@ ID="${LEXIVOICE_SIGN_ID:-$(security find-identity -v -p codesigning 2>/dev/null 
 if [[ -n "$ID" ]]; then
   # Nested code first, then the bundle.
   [[ -f "$APP/Contents/Resources/bin/uv" ]] && codesign --force --options runtime --timestamp=none --sign "$ID" "$APP/Contents/Resources/bin/uv"
+  codesign --force --options runtime --timestamp=none --entitlements "$ROOT/safari/LexiVoiceSafari.entitlements" --sign "$ID" "$APPEX"
   codesign --force --options runtime --timestamp=none --sign "$ID" "$APP"
   echo "Signed with identity ${ID:0:8}…"
 else
   [[ -f "$APP/Contents/Resources/bin/uv" ]] && codesign --force --sign - "$APP/Contents/Resources/bin/uv"
+  codesign --force --entitlements "$ROOT/safari/LexiVoiceSafari.entitlements" --sign - "$APPEX"
   codesign --force --sign - "$APP"
   echo "WARNING: ad-hoc signed. macOS will forget the Accessibility permission after every rebuild."
 fi

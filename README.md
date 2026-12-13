@@ -70,11 +70,16 @@ The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same poin
 - **Vocabulary…** (menu bar or the book button in the player): a table of saved words with their sentence, source and date, plus search, notes, delete, backup and export to CSV, JSON, Anki TSV or a Markdown table.
   - **Copy for AI** copies the selected words (or all shown) as a Markdown table with a study request, ready to paste into ChatGPT or Claude.
   - The data is in `~/Library/Application Support/LexiVoice/vocabulary.sqlite3`.
+- **Safari right-click menu** (turn on LexiVoice in Safari › Settings › Extensions and allow it on websites). Select a word and right-click:
+  - "Pickle에 저장" sends the word and its sentence to the Pickle app, which saves it in the "웹에서 모은 단어" day in the background and shows a notification.
+  - "LexiVoice로 듣기" reads the word aloud.
+  - "사전 보기" shows the macOS dictionary entry next to the word, with Save and Listen buttons.
 
 ## Layout
 - `app/`: Swift package.
   - `LexiVoiceCore` holds capture (AX locators and the growth detector), segmentation, the tracker, playback, the vocabulary store and the TTS clients.
   - `LexiVoice` is the menu-bar UI.
+- `safari/`: the Safari web extension built into the app (`Resources/` for the page and menu scripts, `Handler/` for the Mac side that opens `vocaday://` and `lexivoice://` links and reads the dictionary).
 - `server/`: loopback-only FastAPI TTS sidecar with replaceable engine adapters: kokoro (MLX), kokoro-onnx, pocket and qwen3.
 - `bench/bench.py`: reproducible TTS benchmark measuring latency, RTF, RSS and ASR WER.
 - `tests/e2e/stream.html`: a local streaming AI-chat simulator for end-to-end checks.
