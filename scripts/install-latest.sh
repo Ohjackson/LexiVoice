@@ -1,9 +1,10 @@
 #!/bin/bash
 # Installs or updates LexiVoice from the latest GitHub release in one line:
 #
-#   gh api repos/Ohjackson/LexiVoice/contents/scripts/install-latest.sh -H "Accept: application/vnd.github.raw" | bash
+#   curl -fsSL https://raw.githubusercontent.com/Ohjackson/LexiVoice/main/scripts/install-latest.sh | bash
 #
-# The repository is private, so the download goes through the GitHub CLI (`gh auth login` once).
+# The release is downloaded with curl. If that fails (for example while the repository is private),
+# the GitHub CLI is used instead (`gh auth login` once).
 # Files fetched this way carry no quarantine flag, so Gatekeeper does not ask. The app then sets
 # itself up on first launch and opens the Accessibility settings page for the one switch to turn on.
 #
@@ -23,10 +24,17 @@ main() {
   (( major >= 15 )) || fail "LexiVoice needs macOS 15 or later."
 
   if [[ -z "$dmg" ]]; then
-    command -v gh >/dev/null || fail "Install the GitHub CLI first (https://cli.github.com), then run: gh auth login"
-    gh auth status >/dev/null 2>&1 || fail "Sign in to GitHub first: gh auth login"
     say "Downloading the latest LexiVoice release"
-    gh release download -R "$repo" --pattern 'LexiVoice-*.dmg' -D "$tmp"
+    local url
+    url="$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
+      | grep -o '"browser_download_url": *"[^"]*LexiVoice-[^"]*\.dmg"' | head -1 | sed 's/.*"\(https[^"]*\)"$/\1/' || true)"
+    if [[ -n "$url" ]]; then
+      curl -fL --progress-bar -o "$tmp/${url##*/}" "$url"
+    else
+      command -v gh >/dev/null || fail "Could not reach the release. Install the GitHub CLI (https://cli.github.com), run gh auth login, and try again."
+      gh auth status >/dev/null 2>&1 || fail "Could not reach the release. Sign in to GitHub first: gh auth login"
+      gh release download -R "$repo" --pattern 'LexiVoice-*.dmg' -D "$tmp"
+    fi
     dmg="$(ls "$tmp"/LexiVoice-*.dmg | head -1)"
   fi
 
