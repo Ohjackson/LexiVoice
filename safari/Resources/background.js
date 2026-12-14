@@ -10,9 +10,12 @@ const MENUS = [
 ];
 
 // The background page is not persistent, so the menus are rebuilt every time it loads.
+// "Save" needs the Pickle app; without it the item is left out.
 async function createMenus() {
   await browser.contextMenus.removeAll();
+  const status = await sendToApp({ action: "status" });
   for (const menu of MENUS) {
+    if (menu.action === "save" && status.canSave === false) continue;
     browser.contextMenus.create({
       id: menu.id,
       title: browser.i18n.getMessage(menu.message),

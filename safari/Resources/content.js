@@ -150,7 +150,8 @@
       ? element("div", "body", reply.definition)
       : element("div", "body muted", reply.error ?? "뜻을 찾지 못했어요.");
     const actions = element("div", "actions");
-    for (const [action, label] of [["save", "Pickle에 저장"], ["speak", "듣기"]]) {
+    const buttons = [["save", "Pickle에 저장"], ["speak", "듣기"]].filter(([action]) => action !== "save" || reply.canSave !== false);
+    for (const [action, label] of buttons) {
       const button = element("button", null, label);
       button.addEventListener("click", () => {
         browser.runtime.sendMessage({ type: "lexivoice-run", action, word });

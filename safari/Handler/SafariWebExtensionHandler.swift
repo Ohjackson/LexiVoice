@@ -7,8 +7,10 @@ import SafariServices
 ///   {action: "save",   word, sentence, url, title}  → opens vocaday://add-word?… (Pickle saves it in the background)
 ///   {action: "speak",  word}                        → opens lexivoice://speak?text=…
 ///   {action: "define", word}                        → returns the macOS dictionary entry
+///   {action: "status"}                              → whether an app (Pickle) takes vocaday:// links
 ///
-/// Every reply is `{ok: Bool, error?: String, definition?: String}`.
+/// Every reply is `{ok: Bool, error?: String, definition?: String, canSave?: Bool}`.
+/// Saving needs Pickle, so the menu and the card hide "save" when no app handles `vocaday://`.
 final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     func beginRequest(with context: NSExtensionContext) {
         let item = context.inputItems.first as? NSExtensionItem
@@ -24,15 +26,16 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         func text(_ key: String) -> String {
             (message[key] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        if text("action") == "status" { return reply(["ok": true, "canSave": canSave]) }
         let word = text("word")
         guard !word.isEmpty else { return reply(["ok": false, "error": "단어를 먼저 선택하세요."]) }
 
         switch text("action") {
         case "define":
             if let definition = definition(of: word) {
-                reply(["ok": true, "definition": definition])
+                reply(["ok": true, "definition": definition, "canSave": canSave])
             } else {
-                reply(["ok": false, "error": "사전에 없는 단어예요."])
+                reply(["ok": false, "error": "사전에 없는 단어예요.", "canSave": canSave])
             }
         case "save":
             let url = makeURL("vocaday://add-word", [
@@ -44,6 +47,11 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         default:
             reply(["ok": false, "error": "알 수 없는 요청이에요."])
         }
+    }
+
+    /// True when an app is registered for `vocaday://` links (Pickle).
+    static var canSave: Bool {
+        URL(string: "vocaday://add-word").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) } != nil
     }
 
     private static func makeURL(_ base: String, _ query: [String: String]) -> URL? {
