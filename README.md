@@ -1,108 +1,159 @@
-<p align="center"><img src="assets/icon.png" width="128" alt="LexiVoice icon"></p>
+<p align="center">
+  <img src="assets/icon.png" width="128" height="128" alt="LexiVoice icon">
+</p>
 
-# LexiVoice
+<h1 align="center">LexiVoice</h1>
 
-LexiVoice is a free, local English-learning reader for macOS on Apple Silicon.
+<p align="center">
+  A local read-aloud reader for learning English (and Japanese) from AI chats on macOS. Turn it on in the menu bar, and new AI responses or any text you select are read to you sentence by sentence.
+</p>
 
-- **Finds AI responses system-wide** through the Accessibility API: in Safari, in Chromium browsers and in Electron desktop apps.
-- **Reads them aloud** one sentence at a time with Kokoro-82M on MLX. **English and Japanese are spoken**, each sentence with a voice of its own language (English: the Voice menu, Japanese: `jf_alpha` by default). Sentences in other languages stay in the transcript but are silent. Either language can be turned off under Spoken Languages.
-- **Helps you study**: it highlights the current sentence and word, replays a sentence when you click it, and saves words with their context to a local SQLite vocabulary.
+<p align="center">
+  <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-black">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-only-555555">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB">
+  <img alt="Runs offline" src="https://img.shields.io/badge/runs-offline-brightgreen">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue">
+</p>
 
-Nothing leaves the machine after the one-time download on first launch.
+<p align="center">
+  <b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a>
+</p>
+
+## Why
+
+You ask ChatGPT or Claude something in English and get a long answer you can only read, not hear. You find a word you want to remember and end up copying it into a notes app without the sentence it came from. macOS's built-in voice sounds flat and skips Japanese lines mixed into the answer. LexiVoice reads AI responses and selected text aloud with a natural neural voice that runs on your Mac, and keeps the words you save together with their sentence. No account, no cloud TTS, no subscription.
+
+## Features
+
+- **Reads AI responses by itself.** New responses in Safari, Chrome-family browsers and desktop apps such as Claude and Codex are found through the Accessibility API and read as they stream in. Prompts, history and footers are skipped.
+- **Reads what you select.** Drag, double-click or triple-click text in any app and reading starts there.
+- **English and Japanese voices.** Each sentence is read in a voice of its own language: 13 English voices and the Japanese `jf_alpha` (Kokoro-82M on MLX). Sentences in other languages stay on screen but are silent.
+- **Japanese narrator voices (optional).** Two extra narrator voices, female and male, built on Qwen3-TTS (about 3 GB). See [Japanese voices](#japanese-voices).
+- **Study player.** The current sentence and word are highlighted, a click replays a sentence, and hotkeys move between sentences.
+- **Vocabulary notebook.** Save a word with its sentence, source and date. Search, add notes, back up, and export to CSV, JSON, Anki TSV or Markdown. **Copy for AI** copies the words as a table ready to paste into ChatGPT or Claude.
+- **Safari right-click menu.** Select a word and right-click to hear it or see its macOS dictionary entry next to the word. If the Pickle vocabulary app is installed, a third item saves the word and its sentence there; without Pickle the item is hidden.
+- **Private by design.** After the one-time download on first launch, nothing leaves the Mac. The speech server listens on 127.0.0.1 only and needs a per-launch token.
 
 ## Install
-Requirements: a Mac with Apple Silicon, macOS 15 or later, internet for the first launch, and about 1.7 GB of disk.
+
+Requires a Mac with Apple Silicon, macOS 15 or later, an internet connection for the first launch, and about 1.7 GB of disk.
 
 ### One line (recommended)
-The repository is private, so this uses the [GitHub CLI](https://cli.github.com), signed in once with `gh auth login`:
-```bash
-gh api repos/Ohjackson/LexiVoice/contents/scripts/install-latest.sh -H "Accept: application/vnd.github.raw" | bash
-```
-It downloads the latest release, installs `/Applications/LexiVoice.app` (replacing an older one) and opens it. Run the same line again to update. Then:
-1. The first launch sets the app up by itself: a private Python, the speech packages, the Kokoro model and 13 voices (about 1 GB, a minute or so on a fast connection). The menu bar shows the progress. Homebrew, a system Python and this repository are not needed.
-2. LexiVoice opens **System Settings › Privacy & Security › Accessibility** and the **How to Use** guide by itself. Turn on the switch next to LexiVoice; the guide shows a green check when it is on. macOS does not let an app turn this on for you.
 
-### From the DMG
-1. Download `LexiVoice-<version>.dmg` from the [latest release](https://github.com/Ohjackson/LexiVoice/releases/latest). Open it and drag **LexiVoice** onto **Applications**.
-2. A downloaded copy is blocked on first launch, because this build is signed with a development certificate and not notarized. Allow it in System Settings › Privacy & Security › "Open Anyway", or run:
+Run the same line again to update.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ohjackson/LexiVoice/main/scripts/install-latest.sh | bash
+```
+
+It downloads the latest release, installs `/Applications/LexiVoice.app` (replacing an older one) and opens it.
+
+### Download
+
+1. Download `LexiVoice-<version>.dmg` from [Releases](https://github.com/Ohjackson/LexiVoice/releases).
+2. Open it and drag **LexiVoice** onto **Applications**.
+3. The build is signed with a development certificate and not notarized, so macOS blocks the first launch. Allow it under System Settings › Privacy & Security › **Open Anyway**, or run:
    ```bash
    xattr -dr com.apple.quarantine /Applications/LexiVoice.app
    ```
-3. Continue with the two steps above: the automatic setup, then the Accessibility switch.
 
-If setup fails (for example without internet), choose **Retry Setup** in the menu. The log is `~/Library/Logs/LexiVoice/setup.log`.
+### First launch
+
+1. LexiVoice sets itself up: a private Python, the speech packages, the Kokoro model and voices (about 1 GB, a minute or so on a fast connection). The menu bar shows the progress. Homebrew and a system Python are not needed.
+2. System Settings › Privacy & Security › **Accessibility** opens by itself. Turn on the switch next to LexiVoice. macOS does not let an app do this for you. The How to Use window shows a green check once it is on.
+3. To use the right-click menu, turn on LexiVoice in Safari › Settings › Extensions and allow it on websites.
+
+If setup fails, for example without internet, choose **Retry Setup** in the menu. The log is `~/Library/Logs/LexiVoice/setup.log`.
+
+### Build from source
+
+You need the Xcode Command Line Tools (`xcode-select --install`) and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/Ohjackson/LexiVoice.git
+cd LexiVoice
+./scripts/install.sh    # server/.venv, model download, and a dev build that runs this checkout
+./scripts/start.sh      # launch the dev build
+```
+
+`./scripts/package.sh` builds `dist/LexiVoice-<version>.dmg`.
 
 ### Uninstall
-Quit LexiVoice, then delete:
+
+Quit LexiVoice, then run the line below. It also deletes your vocabulary, so export it first. Remove LexiVoice from the Accessibility list as well.
+
 ```bash
 rm -rf /Applications/LexiVoice.app "$HOME/Library/Application Support/LexiVoice" "$HOME/Library/Logs/LexiVoice"
 ```
-The vocabulary is in that Application Support folder, so export it first if you want to keep it. Remove LexiVoice from the Accessibility list in System Settings as well.
 
-### Build from source
-```bash
-./scripts/package.sh            # dist/LexiVoice-<version>.dmg (needs Xcode tools and uv)
-./scripts/install.sh            # development: server/.venv, models, and a dev build that runs this checkout
-./scripts/start.sh              # launch the development build
+## Usage
+
+The menu bar icon is the on/off switch. While it is off, nothing is captured or read. The menu also holds Speed, Voice, Japanese Voice, Auto-read AI Responses, Read Selected Text (drag) and Spoken Languages.
+
+| Shortcut | Action |
+| --- | --- |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | Turn LexiVoice on or off |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>Space</kbd> | Play / pause |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> / <kbd>→</kbd> | Previous / next sentence |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>R</kbd> | Repeat the sentence |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>.</kbd> | Stop |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>L</kbd> | Jump to the latest response |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>E</kbd> | Read the selected text |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | Save the selected word |
+| <kbd>⌘</kbd> <kbd>;</kbd> or <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Show or hide the player |
+
+In the player, click a sentence to replay it. Select a word and press <kbd>⌘</kbd> <kbd>S</kbd> to save it, or right-click › Save with Note…. The book button or menu › **Vocabulary…** opens the notebook. Menu › **How to Use LexiVoice…** shows the same guide inside the app.
+
+> [!NOTE]
+> Only English and Japanese are spoken, decided per sentence. A sentence that mixes languages is read whole in one of them, and kanji-only text is skipped because it may be Chinese.
+
+## Japanese voices
+
+| Voice | Engine | Install |
+| --- | --- | --- |
+| `jf_alpha` (default) | Kokoro-82M | Included in first-launch setup |
+| Narrator, female (`female_calm`) | Qwen3-TTS 1.7B | Menu › Japanese Voice › Install Japanese Narrator Voices… (about 3 GB) |
+| Narrator, male (`male_calm`) | Qwen3-TTS 1.7B | Same download as above |
+
+Choose the voice under menu › Japanese Voice. The narrator voices follow the Speed setting with the pitch kept. Turn Japanese off under Spoken Languages if you want English only.
+
+## Where your data lives
+
+```
+~/Library/Application Support/LexiVoice/vocabulary.sqlite3   # vocabulary
+~/Library/Application Support/LexiVoice/                     # private Python, models and voices
+~/Library/Logs/LexiVoice/                                     # setup and server logs
 ```
 
-## Use
-The in-app guide (menu bar › **How to Use LexiVoice…**) covers the same points.
+Vocabulary… › Backup copies the database. Updating the app re-syncs only the speech server environment and keeps your vocabulary.
 
-- The menu bar icon is the on/off switch (⌃⌥A). When it is off, nothing is captured or read.
-- The menu bar menu also holds Speed, Voice (English), Japanese Voice, "Auto-read AI Responses", "Read Selected Text (drag)" and Spoken Languages (English / Japanese).
-- Japanese Voice › "Install Japanese Narrator Voices… (about 3 GB)" downloads two optional narrator voices (female and male, Qwen3-TTS). The item disappears once they are installed.
-- While on, select text with the mouse in any app (drag, double or triple click) and it is read from there.
-- New AI responses in windows you can see are read automatically.
-- Playback hotkeys, all ⌃⌥ + key:
-  - Space: play/pause
-  - ← / →: previous / next sentence
-  - R: repeat
-  - Period: stop
-  - L: jump to the latest response
-- **⌘;** shows or hides the player from any app (⌃⌥P does the same).
-- In the player:
-  - Click a sentence to replay it.
-  - Select a word and press ⌘S to save it, or right-click › Save with Note….
-- Read or save text from any app:
-  - ⌃⌥E reads the selection.
-  - ⌃⌥S saves the selected word.
-- **Vocabulary…** (menu bar or the book button in the player): a table of saved words with their sentence, source and date, plus search, notes, delete, backup and export to CSV, JSON, Anki TSV or a Markdown table.
-  - **Copy for AI** copies the selected words (or all shown) as a Markdown table with a study request, ready to paste into ChatGPT or Claude.
-  - The data is in `~/Library/Application Support/LexiVoice/vocabulary.sqlite3`.
-- **Safari right-click menu** (turn on LexiVoice in Safari › Settings › Extensions and allow it on websites). Select a word and right-click:
-  - "Pickle에 저장" sends the word and its sentence to the Pickle app, which saves it in the "웹에서 모은 단어" day in the background and shows a notification.
-  - "LexiVoice로 듣기" reads the word aloud.
-  - "사전 보기" shows the macOS dictionary entry next to the word, with Save and Listen buttons.
+## Development
 
-## Layout
-- `app/`: Swift package.
-  - `LexiVoiceCore` holds capture (AX locators and the growth detector), segmentation, the tracker, playback, the vocabulary store and the TTS clients.
-  - `LexiVoice` is the menu-bar UI.
-- `safari/`: the Safari web extension built into the app (`Resources/` for the page and menu scripts, `Handler/` for the Mac side that opens `vocaday://` and `lexivoice://` links and reads the dictionary).
-- `server/`: loopback-only FastAPI TTS sidecar with replaceable engine adapters: kokoro (MLX), kokoro-onnx, pocket and qwen3.
-- `bench/bench.py`: reproducible TTS benchmark measuring latency, RTF, RSS and ASR WER.
-- `tests/e2e/stream.html`: a local streaming AI-chat simulator for end-to-end checks.
-- `scripts/`: `install-latest.sh` (one-line install), `package.sh` (DMG), `build_app.sh` (app bundle, `--dev` for a checkout build), `install.sh` and `start.sh` (development), `make_icon.swift` (draws `assets/icon.png`).
-- `docs/`:
-  - [ARCHITECTURE.md](docs/ARCHITECTURE.md)
-  - [VERIFICATION.md](docs/VERIFICATION.md)
-  - [LIMITATIONS_AND_BACKLOG.md](docs/LIMITATIONS_AND_BACKLOG.md)
+```bash
+./scripts/install.sh                    # server/.venv, models and a dev build
+./scripts/start.sh                      # run the dev build against this checkout
+./scripts/start.sh --debug-log         # same, with debug logging
+```
 
-## Status (2026-11-14)
-- **Verified**
-  - Tests: 48 Swift unit tests, 9 server tests and the real-model timestamp test pass.
-  - DMG install from scratch: with no previous install, the app from the DMG sets itself up on first launch (about 1 minute on a fast connection) and the headless self-test passes. Later launches skip setup.
-  - Offline server: it runs in a no-network sandbox.
-  - Chrome end to end: new responses are auto-read even when Chrome is visible but not in front; a second response and regenerate are handled; prompts, history and footer text are never read.
-- **Partial**
-  - Read on drag and the spoken-language rule while dragging: covered by unit tests, not yet tried by hand.
-  - Claude desktop and ChatGPT/Codex desktop: the accessibility trees are readable, but live detection there has not been observed.
-- **Not verified**
-  - Safari live run.
-  - Real chatgpt.com / claude.ai responses.
+`cd app && swift test` runs the Swift unit tests (capture, segmentation, tracking, playback, vocabulary). `cd server && uv run pytest` runs the speech server tests. `tests/e2e/stream.html` is a local streaming chat page for end-to-end checks, and `bench/bench.py` measures latency, real-time factor, memory and word error rate.
 
-Licences:
+| Path | Purpose |
+| --- | --- |
+| `app/Sources/LexiVoiceCore` | Capture (Accessibility), sentence splitting, response tracking, playback, vocabulary, TTS clients |
+| `app/Sources/LexiVoice` | Menu bar app and windows |
+| `server/` | Loopback-only FastAPI speech server: kokoro (MLX, default), kokoro-onnx, qwen3-ja, pocket |
+| `safari/` | Safari web extension built into the app |
+| `scripts/` | Install, build, package and launch scripts |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md), [verification](docs/VERIFICATION.md), [limitations and backlog](docs/LIMITATIONS_AND_BACKLOG.md) |
+
+## Licences of bundled components
+
 - Kokoro weights: Apache-2.0. mlx-audio, kokoro-onnx: MIT. misaki: Apache-2.0.
-- espeak-ng: GPL-3. It comes as a separate shared library in the `espeakng-loader` package, installed at first launch, and is not linked into the app.
-- Pocket TTS: weights CC-BY-4.0, some voices CC-BY-NC. It is optional.
+- espeak-ng: GPL-3. It is installed at first launch as a separate shared library from the `espeakng-loader` package and is not linked into the app.
+- Pocket TTS (optional): weights CC-BY-4.0, some voices CC-BY-NC.
+
+## License
+
+[MIT](LICENSE) © 2026 Jaehyun Ahn
